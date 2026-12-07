@@ -10,7 +10,7 @@
 ## 2. Design conventions
 - Placement order: get_current_level → trace_world (terrain height!) → place above ground → PlayerStart-relative for demos (facing = yaw 0:+X/90:+Y/180:−X, 800-1200 units ahead) → FocusOnActors.
 - Re-survey after user edits — transforms change silently; find_actors fresh every time (stale UAIDs break actor-typed params).
-- Existing-scene integration: prefer zero-touch (see physics-collision §5 scene_watcher) — strategies A(instance props) < B(new logic actor) < C(re-place, red-light) < D(edit their BP, disclose blast radius).
+- Existing scene integration: inspect the selected actor and choose the smallest change that meets the requested scope. A Blueprint class change can affect every instance. Verify the target and preserve unrelated actors.
 
 ## 3. Tool params (verified signatures)
 | Tool | Params |
@@ -35,13 +35,13 @@
 | Task | Template |
 |---|---|
 | AI asset → scene prop pipeline | `templates/ai_asset_import.txt` [PIE] |
-| Existing-scene attach workflow | physics-collision.md §5 scene_watcher + few_shots case #8 |
+| Existing-scene attach workflow | [Physics patterns](physics-collision.md) and [workflow examples](../few_shots.md) |
 
 ## 6. Evidence
 - All 5 PIE features used this placement chain; terrain-burial (#24) and PlayerStart-facing (#44) both discovered in production.
 ## 7. Level Instance coordinate systems (G14)
 
-Two worlds share one toolset — ALWAYS resolve which one you're in before transform tasks:
+Resolve the intended world before a Level Instance transform:
 
 | Task | Correct target | How to get it |
 |---|---|---|
@@ -49,4 +49,4 @@ Two worlds share one toolset — ALWAYS resolve which one you're in before trans
 | Edit actors INSIDE the instance | Sub-world refs | edit_level_instance → operate → exit; refs carry instance-world prefix |
 
 Instance tools (SceneTools): create_level_instance / edit_level_instance / commit_level_instance.
-Pre-transform assertion (mandatory for instance tasks): enumerate ALL matching refs, state which is shell vs inner, THEN transform the right one. Post-transform: visual capture (R2) — placement change is eye-verifiable only.
+Check whether the target reference is the shell or a sub-world actor. After editing, read back the target transform. Use visual verification when the requested result depends on appearance or composition.

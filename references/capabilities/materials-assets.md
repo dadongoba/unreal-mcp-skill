@@ -9,7 +9,7 @@
 
 ## 2. Design conventions
 - AI texture pipeline: generate → import via write_file/import path → TextureSample → connect BaseColor → recompile → thumbnail verify (see ai_asset_import.txt).
-- Asset moves/renames: AssetTools.move (path+new_path); deletes are RED-light on user assets (Danger Gates).
+- Asset moves/renames: AssetTools.move (path+new_path); resolve the exact assets and confirm any destructive scope the request leaves ambiguous.
 - Static mesh hygiene: generate_convex_collisions / set_nanite_enabled / LODs via StaticMeshTools.
 
 ## 3. Tool params (verified signatures)

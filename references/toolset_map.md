@@ -104,7 +104,7 @@ from the live list (it was listed here in error before 2026-09-24).
 ### Toolset plugins AllToolsets does NOT enable — and what each would actually add
 
 Present in the engine, absent from `list_toolsets` unless enabled individually in the .uproject
-(Danger Gate #3: `.uproject` edit + editor restart). Tool inventories below read from plugin
+(requires a project plugin change and editor restart). Tool inventories below read from plugin
 source (the `AICallable` UFUNCTIONs), not executed. `[VERIFIED 2026-09-25 UE5.8.3-EN]`
 
 | Plugin | Would add | Worth it? |
