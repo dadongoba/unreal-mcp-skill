@@ -1,7 +1,8 @@
 ---
 name: unreal-mcp
 description: >-
-  Operate Unreal Engine through supported MCP backends: connect independent editor
+  Choose Unreal Engine implementation approaches from user goals, or operate
+  Unreal Engine through supported MCP backends: connect independent editor
   instances, author and verify Blueprints, scenes, physics, materials, Niagara,
   Sequencer, ControlRig, PCG and UMG. Includes local experience capture and
   explicitly opted-in contributions to dadongoba/unreal-mcp-skill.
@@ -16,6 +17,7 @@ metadata:
 | User wants | Use |
 |---|---|
 | An explanation, reference, or offline design review | Read the relevant knowledge. Use the workspace files, ue_knowledge_read, or launch.py knowledge read. |
+| To choose a UE implementation approach | Use [technical selection](references/technical-selection.md) before choosing the execution path. |
 | To inspect or change a running project | Use managed MCP calls on the selected editor. |
 | A bulk compile, validation, cook, or scripted asset job | Use the [native batch workflow](references/ue-cli-batch.md). Use scripts/ue_batch.py for batch jobs that can write project state. |
 | To add a callable tool or a registered Unreal skill | Read [Toolset authoring](references/toolset-authoring.md) or [Project Agent Skill authoring](references/project-agent-skill-authoring.md). |

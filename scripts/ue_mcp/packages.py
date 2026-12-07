@@ -230,7 +230,7 @@ class Manager:
         if target.name != "unreal-mcp" or target.is_symlink() or target.resolve().parent != parent:
             raise ValueError("Adapter destination must be a regular unreal-mcp folder under its skills directory")
         body = ("---\nname: unreal-mcp\ndescription: >-\n"
-                "  Use for Unreal Engine tasks such as connecting a .uproject, editing BP_ or WBP_ assets,\n"
+                "  Use to choose Unreal Engine implementation approaches or connect a .uproject, edit BP_ or WBP_ assets,\n"
                 "  inspecting levels and logs, compiling and verifying changes, running UE batch jobs,\n"
                 "  or extending a Toolset or an Agent Skill registered inside Unreal.\n---\n\n"
                 "# Unreal MCP shared runtime\n\n"
