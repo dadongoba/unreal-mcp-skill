@@ -7,9 +7,25 @@
 - CANNOT: executing arbitrary console commands via toolset (no exec tool — Output-Log-drawer UI route exists but fragile), synthetic cursor clicks on UE modals (ignored — use PostMessage).
 
 ## 2. Design conventions
-- Startup order (CRITICAL): UE with -ModelContextProtocolStartServer → port 8000 answers → THEN Codely. Wrong order = no native tools all session (#15).
+- The managed bridge can start before Unreal. Select the registered instance and confirm its editor is reachable before beginning a task. Native clients that cache tools may need to refresh discovery after Unreal starts.
 - Log forensics = primary diagnostic: GetLogEntries(category:"", pattern, maxEntries) — prints carry per-UAID actor identity + timestamps; print text doubles as build fingerprint (which graph version ran).
 - Modal rescue: screenshot → analyze_multimedia (title/button coords) → FindWindow(title) → PostMessage WM_CLOSE(0x0010) → poll MCP ~5-10s → save_assets([]) + disk-verify if mid-flight.
+
+### Connection and tool discovery troubleshooting
+
+| Symptom | Check |
+|---|---|
+| The host cannot see the managed bridge | Check the host's MCP configuration and reconnect after a configuration change. Run the shared CLI's `doctor` command to check the installed runtime. |
+| The bridge responds but the intended editor is unreachable | Run `python scripts/ue_connect.py check --instance <ID>`. Check the registered project, listener identity and that project's startup log. Use `wait --instance <ID>` while logs show startup or shader compilation advancing. |
+| The editor is reachable but an expected toolset is missing | Check `ue_capabilities` for the selected instance. With Epic tool search, use `list_toolsets` and `describe_toolset` and check the relevant plugin and namespace for that build. Epic's documented `ModelContextProtocol.RefreshTools` can refresh a live registry after its plugin is loaded. A plugin that requires a restart still needs one. |
+| Schema discovery succeeds but an operation fails | Inspect the tool's result, project logs, compile activity and PIE state. Confirm recovery with a suitable read-only Unreal call through the selected instance's task. For timed-out writes, inspect state before deciding whether to retry. |
+
+For hosts connected directly through Epic's optional native proxy, its status
+and visible tools may reflect an initialized session or cached inventory.
+After Unreal reconnects, refresh `tools/list` on a
+`notifications/tools/list_changed` notification, or reconnect the client if it
+cannot refresh. Confirm recovery with a read-only Unreal call. The managed
+runtime uses the registered editor's HTTP listener and its own identity checks.
 
 ## 3. Tool params (verified signatures)
 | Tool | Params |
@@ -24,7 +40,7 @@
 | Win32 rescue: FindWindow(NULL,"title") → PostMessage(hwnd, 0x0010, 0, 0) | PowerShell; full block in screen_control.md |
 
 ## 4. Laws (domain)
-- **G10 Environment & session traps (#15 #16 #18 #22 + #4/#42 family)**: scripts abort on first tool error (idempotent + results[] + risky-last); UE-before-Codely; write_file absolute paths; native dialogs block headlessly; SlateInspector recovers via Observe cycle + 5s wait; archived specifics #17 #21 #23 #39 in pitfalls_archive.md.
+- **G10 Environment & session traps (#15 #16 #18 #22 + #4/#42 family)**: scripts abort on first tool error (idempotent + results[] + risky-last); historical native Codely tool-catalog startup behavior (#15); write_file absolute paths; native dialogs block headlessly; SlateInspector recovers via Observe cycle + 5s wait; archived specifics #17 #21 #23 #39 in pitfalls_archive.md.
 - **G13 Modal dismissal (2026-08-29)**: synthetic clicks FAIL on UE modals (twice-verified); PostMessage WM_CLOSE works instantly; AnimBP create refused at tool layer (dialog is the symptom).
 - **G18 [Other] Inventory counting artifact (2026-09-24)**: the server's own listings over-report if counted naively — `list_toolsets` output contains multi-line descriptions whose bullet lines also start with `- `, and `describe_toolset` repeats the toolset's own name once, so line-counting or `"name"`-counting inflates both the toolset total and each per-toolset tool count by 1. This produced the long-standing wrong "67 toolsets" figure (real: 52 toolsets / 830 tools on UE 5.8.3). Count only entries matching `^[A-Za-z_][A-Za-z0-9_.]*$` before the `:`, and count qualified names `"name":"<toolset>.<tool>"`. `scripts/snapshot_toolsets.py` does this correctly. Also: `list_toolsets` prints 3 entries that are NOT toolsets (`GetAssetDiscoveryInfo`, `FindNiagaraScripts`, `GetNiagaraScriptDigest` — tools inside `NiagaraToolsets.NiagaraToolset_Assets`). `[VERIFIED 2026-09-24 UE5.8.3-EN]`
 - **G19 [Other] Enum-array params: the schema lies and the error hides the culprit (2026-09-25)**: some params are declared as `array of string` in `inputSchema` but are ENUM arrays at runtime, so string values fail to convert. Confirmed on `SceneTools.find_actors.collision_channels`: `[]` ✅ and `[0]` ✅ (numeric enum index) work; `["WorldStatic"]` ❌ and `["ECC_WorldStatic"]` ❌ both fail with a generic `could not convert incoming function input params Json to a UStruct` that does **not** name the offending parameter — it reads like a malformed whole-request error and sends you hunting the wrong param. **Rule: when an "array of string" param fails conversion, retry with numeric enum indices or an empty array; then isolate by removing params one at a time.** Expect more of these (full catalogue needs write probes). `[VERIFIED 2026-09-25 UE5.8.3-EN]`

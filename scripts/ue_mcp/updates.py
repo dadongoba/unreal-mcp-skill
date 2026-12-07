@@ -24,8 +24,15 @@ def local(manager, running_root=ROOT, running_version=VERSION):
     active = manager.active()
     target = manager.home / "packages" / active["package"] if active else None
     reconnect = bool(target and Path(running_root).resolve() != target.resolve())
-    return {"running_version": running_version, "active": active,
-            "reconnect_required": reconnect}
+    try:
+        manifest = json.loads((Path(running_root) / "package.json").read_text(encoding="utf-8"))
+        commit = manifest.get("source_commit") if isinstance(manifest, dict) else None
+    except (OSError, ValueError):
+        commit = None
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40,64}", commit):
+        commit = None
+    return {"running_version": running_version, "source_commit": commit,
+            "active": active, "reconnect_required": reconnect}
 
 
 def check(home=None, force=False, offline=False, now=None):

@@ -14,10 +14,10 @@ A portable knowledge package and Python runtime operating UE via Epic's **ModelC
 - **Scene / physics / collision** — component selection rules, trigger patterns, runtime physics activation
 - **Materials / UMG / Niagara / Sequencer / PCG / ControlRig / SkeletalMesh** — verified pipelines per domain
 - **One-Click Connect** — `ue_connect.py` diagnoses the editor/port/plugins and launches UE for you (novice-friendly)
-- **A pitfall lawbook** — 17 law-groups (G1-G17) distilled from real failure forensics: palette-name vs tool-id namespaces, cast-node naming traps, Chinese-locale display-name localization, ghost port squatters...
+- **A pitfall lawbook** — core and domain rules distilled from real failure forensics: palette-name vs tool-id namespaces, cast-node naming traps, Chinese-locale display-name localization, ghost port squatters...
 - **Offline node dictionary + search tools** — 1665-node dictionary + PIE-verified extras, searchable in seconds
 
-Every rule carries a confidence tag: `[VERIFIED <date> UE<ver>-<lang>]` (PIE-proven), `[DOC]` (docs-sourced), or `[UNVERIFIED]`.
+Evidence tags distinguish tested observations (`[VERIFIED <date> UE<ver>-<lang>]`), documented behavior (`[DOC]`), and unverified claims (`[UNVERIFIED]`). Check the cited evidence for the verification method.
 
 ## Three access layers — route before acting
 
@@ -29,7 +29,7 @@ Pick the layer by the job; they complement, never replace, each other:
 | Live editor | MCP `ue_*` tools attached to a running editor | authoring and verifying graphs, scenes, assets |
 | Batch CLI | `UnrealEditor-Cmd.exe` (headless, starts and exits) | bulk compile/validate/cook, scripted jobs over many assets |
 
-The batch layer is UE's own command line — `CompileAllBlueprints`, `DataValidation`, commandlets, `-run=pythonscript` — verified end-to-end on the 5.8.4 test bed. It does **not** occupy an editor instance. See [UE native CLI batch](references/ue-cli-batch.md) before running a job; its task locks and side effects differ from MCP calls.
+The batch layer is UE's own command line — `CompileAllBlueprints`, `DataValidation`, commandlets, `-run=pythonscript` — verified end-to-end on the 5.8.4 test bed. It does **not** occupy an editor instance. Use `scripts/ue_batch.py` for jobs that can write project state. See [UE native CLI batch](references/ue-cli-batch.md) for the project lock and captured output.
 
 ## Quick start
 
@@ -75,6 +75,8 @@ The batch layer is UE's own command line — `CompileAllBlueprints`, `DataValida
 
 ## Versioned capability knowledge (5.7 / 5.8 / 5.9)
 
+The recorded inventories contain 52 toolsets on the tested UE 5.8.4 setup and 106 on the tested UE 5.9.0 setup. These are observations of specific builds and enabled plugins. Use live discovery for the target editor.
+
 Capability verdicts are version-scoped, not inherited. One baseline per engine major —
 `ue583_baseline.json` (5.8.3), `ue59_baseline.json` (5.9.0), `ue57_baseline.json` (5.7 placeholder, all `[UNV]`). An `[ABS]` verdict is valid only for the exact build + live toolset set it was captured on; older than one minor it is `[STALE]`.
 
@@ -115,14 +117,13 @@ or activating a new runtime. Discovery behavior depends on the host.
 
 ## ⚠️ Known limitation: use the ENGLISH editor interface
 
-This skill is validated against UE 5.8 running with the **English (EN) editor language**.
+The recorded editor checks for UE 5.8 and 5.9 used the **English (EN) editor language**.
 Do NOT switch the editor to Chinese (or another localized UI) while driving it via MCP:
 
 - Node `type_id`s are matched against palette/registry names. In a localized editor some
   families are renamed (e.g. the Cast category `Utilities|Casting|` displays as
   `工具|Casting|` in a Chinese editor), so node creation by id silently fails.
-- Every verified rule in this repo is tagged `[VERIFIED ... UE5.8-EN]` — proven on
-  English-locale editors only.
+- Verification tags identify the tested build and editor language. Check the versioned evidence before applying a rule to another build or locale.
 
 **If your editor is in Chinese**: switch via `Edit → Editor Preferences → Region & Language
 → Editor Language = English`, then restart the editor. Note the console command
@@ -140,8 +141,11 @@ Do NOT switch the editor to Chinese (or another localized UI) while driving it v
 ## Repository layout
 
 ```
-SKILL.md                     # router + lawbook (G1-G17) + protocols — start here
+SKILL.md                     # router + task and verification protocols — start here
 references/
+  core-workflows.md          # authoring rules, domain index and verification tiers
+  toolset-authoring.md       # creating and extending Unreal Toolsets
+  project-agent-skill-authoring.md # authoring skills registered inside Unreal
   capabilities/*.md          # 11 per-domain capability docs (design rules + tool params)
   capability_boundaries.md   # can-MCP-do-X map per version + §6 rechecks + §8 isolation policy
   ue-cli-batch.md            # third layer: headless native CLI / commandlets
@@ -171,7 +175,7 @@ Skill content is English-first with Chinese trigger phrases preserved (the skill
 
 ## Contributing
 
-The skill self-maintains: failures that get diagnosed + verified are promoted into law entries (see *Self-Maintenance Protocol* in SKILL.md). PRs that add `[VERIFIED]` lessons from real PIE runs are the most valuable.
+Follow the [experience contribution workflow](references/experience-contribution.md) to submit a diagnosed and verified lesson. The [core workflows](references/core-workflows.md#self-maintenance-protocol) describe how verified lessons are organized in the knowledge base.
 
 ## License
 

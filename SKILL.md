@@ -6,23 +6,24 @@ description: >-
   Sequencer, ControlRig, PCG and UMG. Includes local experience capture and
   explicitly opted-in contributions to dadongoba/unreal-mcp-skill.
 metadata:
-  version: "3.20.0"
+  version: "3.21.0"
 ---
 
 # Unreal MCP
 
-skill_version: 3.20.0
+skill_version: 3.21.0
 
 ## Client-neutral access
 
-Start with ue_status: it includes running/active versions and a cached stable
-release check. Report available updates or required reconnection briefly. Offline
+Start with ue_status for the running version, packaged source commit and cached
+stable release check. Report available updates or required reconnection briefly. Offline
 or failed checks are unknown, never proof of being current. Checking does not
 install anything; finish active tasks before an authorized upgrade. Read
 [update discovery](references/update-discovery.md) for cache, channels and CLI.
 
 Any host with compatible MCP tools can use the same runtime. With the bridge
-connected, use ue_knowledge_read to load this file and the relevant references;
+connected, use ue_knowledge_read to load this file and the relevant references. Follow
+next_offset until this entrypoint is complete;
 ue_begin_task, ue_call and ue_finish_task share the command-line runtime's
 instance locks, identity checks and contribution preferences. Task IDs belong
 to their originating MCP session. Reconnecting requires a new task binding.
@@ -34,8 +35,10 @@ No specific AI product is required. Hosts without MCP may use the CLI below.
 
 ## Select the target and implementation
 
-Before modifying UE, identify the project and editor instance. Read
-[Multi-instance connections](references/multi-instance.md) for registration,
+Before modifying UE, identify the project and editor instance. When the host
+provides a working directory, a nearby .uproject can help identify candidate
+projects. Resolve the intended project and registered instance before acting.
+Read [Multi-instance connections](references/multi-instance.md) for registration,
 process identity, task ownership and startup. Several registered instances
 require an explicit target. A successful MCP handshake alone does not identify
 the project.
@@ -69,6 +72,30 @@ targets, destructive choices or external publication scope. Do not close another
 editor, kill a port owner, edit unrelated settings or enable contributions as a
 side effect of connecting.
 
+## Discover live tools and project guidance
+
+For Epic tool search, describe the relevant toolset directly when its current
+name is known. Otherwise list toolsets first, then describe the selected
+toolset. Match the exact names and argument schema from the selected instance.
+Use the managed caller to dispatch discovered operations and preserve the
+existing task binding. For other backends follow their advertised discovery
+and dispatch mode.
+
+For unfamiliar project workflows, use the selected instance's live inventory
+to find the AgentSkillToolset and inspect its schema. If available, begin a
+managed task on that instance (or reuse the current task binding). Call the
+discovered ListSkills and GetSkills operations through ue_call with that
+task_id, using the exact names and arguments advertised by the editor. Load
+only matching entries and use them for project-specific naming, locations and
+verification within the user's authorization. If the toolset or a relevant
+entry is absent, use the domain references below. Report call failures when
+project guidance matters to the task.
+
+For requests to add or extend callable tools, read
+[Toolset authoring](references/toolset-authoring.md). For requests to create
+or maintain skills registered inside Unreal, read
+[Project Agent Skill authoring](references/project-agent-skill-authoring.md).
+
 ## Load only the needed domain
 
 Read the relevant capability document before first use. For tasks spanning
@@ -88,10 +115,10 @@ domains, read each matched document's boundaries first.
 | Startup, modals, logs, environment | references/capabilities/env-session.md |
 | UMG, data tables, saving | references/capabilities/data-ui.md |
 
-Cross-domain authoring rules G1-G21, verification tiers and resource lifecycle
-remain in [core workflows](references/core-workflows.md). Historical references
-to "SKILL.md Gx" refer to those preserved law groups. Read the relevant groups
-before graph or scene authoring; do not load the whole archive for connectivity.
+Start with the [core workflow index](references/core-workflows.md#reference-index)
+for authoring rules, verification tiers and resource lifecycle. Some law groups
+live in the domain references above. Historical references to "SKILL.md Gx"
+refer to those preserved groups. Load only the groups relevant to the task.
 
 Use references/dsl_syntax.md for syntax, references/node_types.md for node IDs,
 references/ue_conventions.md for design conventions, and references/templates/
@@ -111,8 +138,9 @@ Pick the layer by the job, not by preference. They complement, never replace, ea
 Live out-of-band channels (`CmdLinkServer`, Python remote execution) are in
 `references/capability_boundaries.md` §1.4. The **offline batch** layer — Commandlets,
 `-ExecutePythonScript`, `-run=pythonscript` — is in `references/ue-cli-batch.md`.
-Read that reference before running a native CLI job; its task locks and side effects differ
-from MCP calls. Prefer `CompileAllBlueprints` / `DataValidation` commandlets for bulk
+For native batch jobs that can write project state, use scripts/ue_batch.py to
+hold the same project lock as the MCP runtime until the process exits.
+Prefer `CompileAllBlueprints` / `DataValidation` commandlets for bulk
 pre-flight checks that MCP cannot expose.
 
 ## Managed calls

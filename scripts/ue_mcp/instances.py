@@ -93,7 +93,7 @@ def project_is_running(project):
     if sys.platform == "win32":
         script = ("$ErrorActionPreference='Stop'; [Console]::OutputEncoding="
                   "[System.Text.UTF8Encoding]::new(); ConvertTo-Json -Compress -InputObject "
-                  "@(Get-CimInstance Win32_Process -Filter \"Name='UnrealEditor.exe'\" "
+                  "@(Get-CimInstance Win32_Process -Filter \"Name='UnrealEditor.exe' OR Name='UnrealEditor-Cmd.exe'\" "
                   "| Select-Object -ExpandProperty CommandLine)")
         commands = json.loads(_run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script]))
         arguments = [windows_argv(command) for command in commands if command]
@@ -102,7 +102,7 @@ def project_is_running(project):
         arguments = []
         for line in output.splitlines():
             fields = line.strip().split(maxsplit=1)
-            if len(fields) == 2 and Path(fields[1]).name == "UnrealEditor":
+            if len(fields) == 2 and Path(fields[1]).name in {"UnrealEditor", "UnrealEditor-Cmd"}:
                 arguments.append(posix_argv(int(fields[0])))
     return any(canonical(arg) == canonical(project) for argv in arguments
                for arg in argv if arg.lower().endswith(".uproject"))
@@ -228,7 +228,7 @@ class Store:
         if not 180 <= seconds <= 86400:
             raise InstanceError("Task leases must be between 180 and 86400 seconds")
         binding = json.dumps(identity, sort_keys=True)
-        with self.file_lock("package-activation"), self.transaction():
+        with self.file_lock("package-activation"), self.file_lock(self.resources(profile)[1]), self.transaction():
             old = self.db.execute("SELECT * FROM tasks WHERE id=?", (task_id,)).fetchone()
             if old and (old["status"] != "active" or old["expires"] <= time.time()
                         or old["instance"] != profile["name"] or old["binding"] != binding):
@@ -262,6 +262,18 @@ class Store:
         with self.transaction():
             self.db.execute("UPDATE tasks SET status='closed' WHERE id=?", (task_id,))
             self.db.execute("DELETE FROM leases WHERE task=?", (task_id,))
+
+    @contextlib.contextmanager
+    def native_batch_guard(self, project):
+        resource = "project:" + canonical(project)
+        with self.file_lock(resource):
+            active = self.db.execute(
+                "SELECT 1 FROM leases l JOIN tasks t ON l.task=t.id "
+                "WHERE l.resource=? AND t.status='active' AND t.expires>?",
+                (resource, time.time())).fetchone()
+            if active or project_is_running(project):
+                raise InstanceError("The project already has a running editor, batch job or active managed task")
+            yield
 
     @contextlib.contextmanager
     def write_guard(self, profile, task_id, inspector=None):

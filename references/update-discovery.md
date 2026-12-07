@@ -42,6 +42,8 @@ for the next launch. reconnect_required compares actual package paths, including
 same-version package replacements; version-number equality alone is insufficient.
 Existing MCP processes keep their loaded package until reconnected.
 
+`ue_status` and `doctor` report the running package's `source_commit` when its manifest records a clean Git revision. Development builds from dirty or exported trees report `null`.
+
 ## Upgrade and publication
 
 The only source is dadongoba/unreal-mcp-skill Releases with a vMAJOR.MINOR.PATCH

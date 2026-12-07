@@ -131,13 +131,24 @@ script can run before the editor environment is ready (default map not yet loade
 - Commandlet flags are version-specific. Do **not** rely on `-help` as a dry run (§2 — it was
   ignored and the job executed). Check `<exe> -help` output only for commandlets known to
   honour it, and always capture the exit code and the full log.
-- This runtime's task locks and identity checks cover MCP/CLI calls through `mcp_call.py`.
-  A native `UnrealEditor-Cmd` process is outside those locks — serialize it manually.
+- Use the managed launcher for batch work that can write project state. It shares
+  the MCP project lock, refuses an active managed task or an already running
+  editor/batch process for the project, and holds the lock until Unreal exits.
+  Native processes started outside the runtime still require coordination.
+
+Example with a new stdout/stderr capture file in an existing directory:
+
+```text
+python scripts/ue_batch.py --editor <UnrealEditor-Cmd.exe> --project <Project.uproject> --log <new.log> -- -run=DataValidation -unattended -NullRHI
+```
+
+Use the same runtime state directory as the MCP bridge. Pass `--state-dir`
+before `--` when the bridge uses a custom location.
 
 ## 6. Verification checklist for a batch run
 
 1. Confirm the exact engine path and project path on this machine.
-2. Confirm no editor instance currently owns the project (MCP `ue_status` / process list).
+2. Check that the selected project has no active editor or batch process. Use the managed launcher for mutating jobs.
 3. Run the commandlet / script; capture exit code AND full log to a file.
 4. If using Python, have the script write results to a file — `print()` is not captured (§3).
 5. Verify the result on disk (reopen the asset via MCP read tools or check the log report).

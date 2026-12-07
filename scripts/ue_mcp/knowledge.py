@@ -1,14 +1,25 @@
 """Read published guidance without depending on a host's skill loader."""
-import json
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
 
+QUERY_ALIASES = {
+    "蓝图": ("blueprint",),
+    "变量": ("variable", "variables"),
+    "编译": ("compile", "compilation"),
+    "任务绑定": ("task binding", "task_id"),
+    "批处理": ("batch", "commandlet"),
+    "连接失败": ("connectivity", "connection"),
+    "工具集": ("toolset", "toolsets"),
+}
+
 
 def documents(root=ROOT):
     root = Path(root).resolve()
-    paths = [root / "SKILL.md", root / "schemas" / "experience.v1.json"]
+    paths = [root / "SKILL.md", root / "schemas" / "experience.v1.json",
+             root / "references/templates/README.md"]
+    paths += sorted((root / "references").glob("ue*_baseline.json"))
     paths += sorted((root / "references").glob("*.md"))
     paths += sorted((root / "references" / "capabilities").glob("*.md"))
     paths += sorted((root / "references" / "validation").glob("*.md"))
@@ -35,6 +46,9 @@ def search(query, limit=8, root=ROOT):
     if not query.strip() or len(query) > 200 or not 1 <= limit <= 20:
         raise ValueError("Supply a 1-200 character query and limit 1-20")
     terms = set(re.findall(r"[\w-]+", query.casefold()))
+    for label, aliases in QUERY_ALIASES.items():
+        if label in query:
+            terms.update(aliases)
     hits = []
     for name, path in documents(root).items():
         content = path.read_text(encoding="utf-8-sig")

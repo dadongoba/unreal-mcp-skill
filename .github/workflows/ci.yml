@@ -28,4 +28,4 @@ jobs:
           python -m pip install mcp==2.3.0
           python -X utf8 tests/sdk_interop.py
       - name: Check documented schemas
-        run: python -X utf8 scripts/refresh_schemas.py
+        run: python -X utf8 scripts/refresh_schemas.py --strict
