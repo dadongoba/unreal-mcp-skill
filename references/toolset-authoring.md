@@ -172,6 +172,17 @@ UToolCallAsyncResultImage* UMyToolset::CaptureThingImage(UMyThing* Thing)
 
 The right implementation approach depends on the system being exercised. Look at existing toolsets for real examples before writing any code.
 
+#### Jobs that survive client reconnects
+
+If clients must recover after a tool wait times out, track the work under an
+operation ID scoped to the editor instance and project. Store the operation
+type, targets, state and outcome under that ID. Keep status reads
+non-consuming and retain completed results for a bounded window. A client
+timeout leaves the execution state to the backend. Distinguish running,
+cancellation requested, stopped, completed, failed, interrupted and expired
+where the underlying system supports those states. Verify reconnect recovery,
+result expiry and concurrent operations before advertising this capability.
+
 ### Registration
 
 Toolsets can be registered and unregistered dynamically at any time. A common pattern is to do it in module startup and shutdown:
