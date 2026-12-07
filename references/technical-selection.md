@@ -115,6 +115,12 @@ when the generation must happen in game.
 
 Reference: [PCG Framework](https://dev.epicgames.com/documentation/en-us/unreal-engine/procedural-content-generation-framework-in-unreal-engine).
 
+## Additional fields | 更多选型
+
+- [Multiplayer and state ownership | 联机与状态归属](selection-network-state.md)
+- [Saving and gameplay data | 存档与数据](selection-save-data.md)
+- [Materials and rendering | 材质与渲染](selection-material-rendering.md)
+
 ## Decision examples
 
 | Request | Evidence that changes the answer |
