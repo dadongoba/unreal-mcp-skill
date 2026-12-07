@@ -31,7 +31,7 @@
 - Sections don't exist by default on fresh tracks — add_section before keying (archived #31; CR tracks DO auto-create one section).
 - Track/filter names like "Transform" as strings fail — class refs only (G12 subtype).
 - World-typed params want the World OBJECT; PersistentLevel path is rejected (G12).
-- Cross-domain: param anarchy G12 (error messages self-document), save-disk-verify G3 (FBX/export and sequence saves), graph-merge G2 (N/A here), stale-instance re-place G9 (bound actor must be live).
+- Cross-domain: use confirmed schema arguments (G12), verify exported or saved files (G3), and read back the bound actor if an instance appears stale (G9).
 
 ## 5. Recipes
 | Task | Template |

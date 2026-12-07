@@ -126,6 +126,30 @@ class BridgeTests(unittest.TestCase):
             knowledge.read("../runtime.sqlite", root=root)
 
 
+    def test_archive_is_readable_but_excluded_from_guidance_search(self):
+        root = self.root / "docs"
+        refs = root / "references"
+        refs.mkdir(parents=True)
+        historical = refs / "pitfalls_archive.md"
+        historical.write_text("Retired workflow: destructive_reset", encoding="utf-8")
+        (refs / "active.md").write_text("Current workflow", encoding="utf-8")
+        self.assertFalse(knowledge.search("destructive_reset", root=root)["matches"])
+        self.assertIn("destructive_reset", knowledge.read("references/pitfalls_archive.md", root=root)["text"])
+
+    def test_search_prefers_the_passage_that_matches_the_task(self):
+        root = self.root / "docs"
+        root.mkdir()
+        content = "General Blueprint introduction.\n" * 90 + "UE 5.9 Level Blueprint graph read evidence.\n"
+        (root / "SKILL.md").write_text(content, encoding="utf-8")
+        (root / "references").mkdir()
+        (root / "references/blueprint.md").write_text("Blueprint tips for UE 5.8.", encoding="utf-8")
+        hit = knowledge.search("UE 5.9 Level Blueprint", root=root)["matches"][0]
+        self.assertEqual(hit["path"], "SKILL.md")
+        self.assertGreater(hit["offset"], 0)
+        self.assertIn("Level Blueprint graph read evidence", hit["excerpt"])
+        self.assertEqual(hit["excerpt"], knowledge.read("SKILL.md", offset=hit["offset"], limit=1000, root=root)["text"])
+
+
 class HTTPTests(unittest.TestCase):
     def test_normal_server_shutdown_releases_its_session_tasks(self):
         with tempfile.TemporaryDirectory() as root:

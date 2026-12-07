@@ -140,7 +140,7 @@ references/
   node_dict_extras.json      # 主字典中缺失、但经 PIE 验证的节点
   node_dictionary_merged.json# 1665 个节点的引擎字典（可检索，不建议通读）
   platform-macos.md          # macOS 环境对应说明
-  few_shots.md               # 行为案例（该问/该拒绝/各类门禁）
+  few_shots.md               # 任务分流与验证示例
   history/                   # 测试成果 + 一个真实故障案例复盘
   templates/                 # 17 个验证过的工作流模板（要改着用，别照抄）
 scripts/

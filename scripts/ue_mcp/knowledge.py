@@ -4,6 +4,12 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Historical evidence is readable by path, outside the default guidance search.
+ARCHIVAL_PATHS = frozenset({
+    "references/pitfalls_archive.md",
+    "references/screen_control.md",
+})
+
 QUERY_ALIASES = {
     "蓝图": ("blueprint",),
     "变量": ("variable", "variables"),
@@ -45,17 +51,32 @@ def read(path="SKILL.md", offset=0, limit=12000, root=ROOT):
 def search(query, limit=8, root=ROOT):
     if not query.strip() or len(query) > 200 or not 1 <= limit <= 20:
         raise ValueError("Supply a 1-200 character query and limit 1-20")
-    terms = set(re.findall(r"[\w-]+", query.casefold()))
+    normalized = query.casefold().strip()
+    words = re.findall(r"\d+(?:\.\d+)+|[\w-]+", normalized)
+    words = [word for word in words if word not in {"ue", "the", "for", "and", "with"}] or words
+    terms = set(words)
+    adjacent = {" ".join(pair) for pair in zip(words, words[1:])}
     for label, aliases in QUERY_ALIASES.items():
         if label in query:
             terms.update(aliases)
     hits = []
     for name, path in documents(root).items():
+        if name in ARCHIVAL_PATHS:
+            continue
         content = path.read_text(encoding="utf-8-sig")
-        lower = content.casefold()
-        score = sum(min(lower.count(term), 10) + 10 * (term in name.casefold()) for term in terms)
+        name_score = sum(2 for term in terms if term in name.casefold())
+        best_score, best_offset = 0, 0
+        for offset in range(0, len(content), 600):
+            excerpt = content[offset:offset + 1000].casefold()
+            score = sum(3 for term in terms if term in excerpt)
+            score += sum(4 for phrase in adjacent if phrase in excerpt)
+            if normalized in excerpt:
+                score += 12
+            if score > best_score:
+                best_score, best_offset = score, offset
+        score = name_score + best_score
         if score:
-            start = max(0, min((lower.find(t) for t in terms if t in lower), default=0) - 160)
-            hits.append({"path": name, "score": score, "excerpt": content[start:start + 1000]})
+            hits.append({"path": name, "score": score, "offset": best_offset,
+                         "excerpt": content[best_offset:best_offset + 1000]})
     return {"matches": sorted(hits, key=lambda h: (-h["score"], h["path"]))[:limit],
-            "scope": "Published references and promoted knowledge only; check applicability before use."}
+            "scope": "Search covers active references and promoted knowledge. Historical evidence is readable by path."}

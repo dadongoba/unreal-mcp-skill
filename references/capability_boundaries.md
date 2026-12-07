@@ -52,7 +52,7 @@
 - Every toolset plugin ships `EnabledByDefault: false` — the live set is defined by the **`AllToolsets` aggregator's dependency list**, not by individual defaults. `[V]`
 
 ### 1.2 Gating model
-Enabling a capability = adding its plugin to `.uproject` (Danger Gate #3) and restarting. `AllToolsets` covers 21 plugins → the 52 live toolsets.
+Enabling a capability = adding its plugin to `.uproject` and restarting the affected editor. `AllToolsets` covers 21 plugins → the 52 live toolsets.
 
 ### 1.3 Opt-in plugins — what enabling each actually adds `[V, from source]`
 

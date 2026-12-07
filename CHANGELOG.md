@@ -5,6 +5,9 @@ runtime version lives in scripts/ue_mcp/__init__.py and domain facts live in ref
 
 ## v3.21.0
 
+- Route by task before connecting, use live schemas and outcome-based verification,
+  and keep historical failure instructions out of default knowledge search.
+
 - Add strict schema checks in CI and release builds, structured live tool inventory
   capture, and explicit Blueprint compile failure or unknown results.
 - Report the running package source revision, add knowledge pagination and
