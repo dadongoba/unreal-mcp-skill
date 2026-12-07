@@ -3,6 +3,10 @@
 All notable changes to this skill. Format: one version block per batch; the authoritative
 runtime version lives in scripts/ue_mcp/__init__.py and domain facts live in references.
 
+## Unreleased
+
+- Add optional project workflow integrations for asset dependency indexing, typed editor operations, native builds, PIE evidence, Gauntlet, BuildGraph, DDC and preset tuning.
+
 ## v3.21.0
 
 - Route by task before connecting, use live schemas and outcome-based verification,

@@ -8,7 +8,19 @@ import sys
 from ue_mcp.instances import InstanceError, Store
 
 
-def run(store, editor, project, log, arguments):
+def run_logged(command, cwd, log, env=None):
+    with Path(log).open("xb") as output:
+        with subprocess.Popen(command, cwd=cwd, stdin=subprocess.DEVNULL, env=env,
+                              stdout=output, stderr=subprocess.STDOUT) as process:
+            try:
+                return process.wait()
+            except KeyboardInterrupt:
+                process.terminate()
+                process.wait()
+                raise
+
+
+def run(store, editor, project, log, arguments, env=None):
     editor = Path(editor).expanduser().resolve()
     project = Path(project).expanduser().resolve()
     log = Path(log).expanduser().resolve()
@@ -20,18 +32,9 @@ def run(store, editor, project, log, arguments):
     if not arguments:
         raise ValueError("Supply the native batch arguments after --")
 
+    command = [str(editor), str(project), "-stdout", "-FullStdOutLogOutput", *arguments]
     with store.native_batch_guard(project):
-        with log.open("xb") as output:
-            command = [str(editor), str(project), "-stdout", "-FullStdOutLogOutput", *arguments]
-            with subprocess.Popen(command, cwd=project.parent, stdin=subprocess.DEVNULL,
-                                  stdout=output, stderr=subprocess.STDOUT) as process:
-                try:
-                    exit_code = process.wait()
-                except KeyboardInterrupt:
-                    # Retain ownership until the child has actually exited.
-                    process.terminate()
-                    process.wait()
-                    raise
+        exit_code = run_logged(command, project.parent, log, env)
     print(f"UE batch exit code: {exit_code}. Log: {log}")
     return exit_code
 

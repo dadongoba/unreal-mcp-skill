@@ -20,6 +20,8 @@ metadata:
 | A bulk compile, validation, cook, or scripted asset job | Use the [native batch workflow](references/ue-cli-batch.md). Use scripts/ue_batch.py for batch jobs that can write project state. |
 | To add a callable tool or a registered Unreal skill | Read [Toolset authoring](references/toolset-authoring.md) or [Project Agent Skill authoring](references/project-agent-skill-authoring.md). |
 
+For asset impact queries, reusable project operations, source builds or
+repeatable PIE checks, use the [project workflow](references/project-development.md).
 Use C++ and the project's build tools for source changes that belong there.
 Reuse existing project patterns. Proceed on clear intent and reversible choices;
 ask when a material choice or destructive scope remains unresolved after

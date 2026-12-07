@@ -31,6 +31,10 @@
 
 批处理层就是 UE 自带的命令行 —— `CompileAllBlueprints`、`DataValidation`、commandlet、`-run=pythonscript`，已在 5.8.4 测试床上端到端验证。它**不占用**编辑器实例。会写入项目状态的任务使用 `scripts/ue_batch.py`，详见[UE 原生 CLI 批处理](references/ue-cli-batch.md)的项目互斥与日志说明。
 
+## 可选的项目开发工具
+
+[项目开发与验证](references/project-development.md)提供资产索引、项目 Toolset 示例、PIE 验证、UBT/BuildGraph/Gauntlet 调用，以及带读回的 Remote Control 调参。
+
 ## 快速开始
 
 1. **安装共享运行时**，在可信的仓库目录执行：
