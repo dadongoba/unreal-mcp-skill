@@ -158,7 +158,7 @@ references/
   node_dict_extras.json      # PIE-verified nodes missing from the main dictionary
   node_dictionary_merged.json# 1665-node engine dictionary (searchable, not readable)
   platform-macos.md          # macOS environment twin
-  few_shots.md               # behavioral cases (ask/decline/gates)
+  few_shots.md               # request routing and verification examples
   history/                   # test achievements + a real-world failure case study
   templates/                 # 17 verified workflow templates (ADAPT, don't copy)
 scripts/

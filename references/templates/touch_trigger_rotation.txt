@@ -45,7 +45,7 @@ for continuous stepping add an end-check that clears bRotating when |tgt−cur|<
 1. Create target BP → add components + vars → write DSL → compile → save_assets.
 2. Driver: reuse a physics cube BP (ROOT mesh, PhysicsActor profile, runtime activation — physics_runtime.txt).
 3. trace_world at spot → place target (pivot z = ground + half height) and driver (z = trigger top + 300).
-4. Re-place instances after any BP change (SKILL#25 stale instances).
+4. Read back the placed actor after a BP edit. Investigate stale bindings before replacing an instance.
 5. PIE Play → driver falls, touches trigger, target rotates over ~2 s (InterpSpeed 2).
 
 --- Verify ---
@@ -53,4 +53,4 @@ PIE: driver lands on trigger → PrintString fires → target rotates smoothly t
 Puzzle: satellites advance one compass position per contact (N→W→S→E→N for −90 steps).
 
 --- Pitfalls encoded: SKILL#40 root physics, #41 BoxComponent trigger, #45 blocking≠overlap,
-  #25 re-place after edit, #24 trace terrain, R13 b-prefix, R17 RInterpTo rotators, #46 disk-verify saves ---
+  #25 check for stale instance state, #24 trace terrain, R13 b-prefix, R17 RInterpTo rotators, #46 disk-verify saves ---

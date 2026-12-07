@@ -13,14 +13,11 @@ from .transport import MCPError, is_discovery, TransportError
 
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 INSTRUCTIONS = (
-    "Start with ue_status for runtime/update status, then read ue_knowledge_read(path='SKILL.md'). "
-    "Continue at next_offset until the entrypoint is complete. "
-    "For authorized initial project setup/connect, ue_setup_project detects the engine and installs a matching reviewed upstream plugin. "
-    "Check ue_capabilities for a new backend; tool schemas are not behavior certification. Select/register the intended "
-    "UE instance, begin a task, use ue_call with that task_id, verify the UE result, then "
-    "ue_finish_task even on failure. Supply only a generic experience record when useful. "
-    "Public contributions require the user's local opt-in. Unknown write outcomes must be "
-    "read back before retrying. Client permissions and user authorization still apply.")
+    "Read SKILL.md with ue_knowledge_read when its workflow guidance is needed. Follow next_offset for pagination. "
+    "Knowledge-only requests need no editor. For live work, resolve the intended instance. Use ue_status when "
+    "you need configured instances or runtime status, and ue_capabilities for a new endpoint. "
+    "For non-discovery editor calls, begin a managed task, verify the requested outcome, and finish the task. "
+    "Read back uncertain writes before retrying. Public experience contributions require the user's explicit opt-in.")
 
 
 def text_rule(maximum=200):
