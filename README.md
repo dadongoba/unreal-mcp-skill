@@ -57,7 +57,7 @@ The [project workflow](references/project-development.md) adds an offline asset 
    Use [independent instances](references/multi-instance.md) for multiple editors.
    Managed writes require a task binding; existing raw write calls must migrate.
 
-## v3.20 automatic upstream plugin setup
+## Automatic upstream plugin setup
 
 - ue_setup_project detects the selected engine and automatically installs or
   updates a matching stable GitHub plugin, with SHA256/provenance/BuildId checks.
