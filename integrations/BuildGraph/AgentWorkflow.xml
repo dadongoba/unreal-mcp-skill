@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<BuildGraph xmlns="http://www.epicgames.com/BuildGraph">
+  <Option Name="Project" DefaultValue="" Description="Absolute project file"/>
+  <Option Name="EditorTarget" DefaultValue="UnrealEditor" Description="Editor target"/>
+  <Option Name="GameTarget" DefaultValue="UnrealGame" Description="Game target"/>
+  <Option Name="Platform" DefaultValue="Win64" Description="Build platform"/>
+  <Option Name="CookPlatform" DefaultValue="Windows" Description="Cook platform"/>
+  <Option Name="ArchiveDir" DefaultValue="" Description="Output directory for the Package target"/>
+  <Option Name="RunKey" DefaultValue="Agent" Description="Unique storage namespace for this run"/>
+  <Agent Name="Project pipeline" Type="Compile">
+    <Node Name="$(RunKey) Compile Editor">
+      <Compile Target="$(EditorTarget)" Project="$(Project)" Platform="$(Platform)" Configuration="Development" Arguments="-WaitMutex"/>
+    </Node>
+    <Node Name="$(RunKey) Validate" Requires="$(RunKey) Compile Editor">
+      <Commandlet Name="DataValidation" Project="$(Project)" Arguments="-unattended -nop4 -NullRHI"/>
+    </Node>
+    <Node Name="$(RunKey) Cook" Requires="$(RunKey) Validate">
+      <Cook Project="$(Project)" Platform="$(CookPlatform)"/>
+    </Node>
+    <Node Name="$(RunKey) Package" Requires="$(RunKey) Validate">
+      <Command Name="BuildCookRun" Arguments="-project=&quot;$(Project)&quot; -target=$(GameTarget) -platform=$(Platform) -clientconfig=Development -build -cook -stage -pak -package -archive -archivedirectory=&quot;$(ArchiveDir)&quot; -unattended -nop4"/>
+    </Node>
+  </Agent>
+  <Aggregate Name="Compile Editor" Requires="$(RunKey) Compile Editor"/>
+  <Aggregate Name="Validate" Requires="$(RunKey) Validate"/>
+  <Aggregate Name="Cook" Requires="$(RunKey) Cook"/>
+  <Aggregate Name="Package" Requires="$(RunKey) Package"/>
+</BuildGraph>

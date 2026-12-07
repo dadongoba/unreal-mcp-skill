@@ -56,6 +56,9 @@ def package_files(root):
         selected += [p for p in (root / name).rglob("*") if p.is_file()
                      and p.suffix in {".py", ".ps1", ".md", ".json", ".txt"}
                      and "__pycache__" not in p.parts]
+    selected += [p for p in (root / "integrations").rglob("*") if p.is_file()
+                 and p.suffix in {".uplugin", ".cs", ".cpp", ".h", ".py", ".xml"}
+                 and not {"__pycache__", "Binaries", "Intermediate", "Saved"} & set(p.parts)]
     for path in selected:
         if path.is_symlink() or not path.resolve().is_relative_to(root):
             raise ValueError("Package source contains a link outside its root")

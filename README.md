@@ -31,6 +31,10 @@ Pick the layer by the job; they complement, never replace, each other:
 
 The batch layer is UE's own command line — `CompileAllBlueprints`, `DataValidation`, commandlets, `-run=pythonscript` — verified end-to-end on the 5.8.4 test bed. It does **not** occupy an editor instance. Use `scripts/ue_batch.py` for jobs that can write project state. See [UE native CLI batch](references/ue-cli-batch.md) for the project lock and captured output.
 
+## Optional project workflow
+
+The [project workflow](references/project-development.md) adds an offline asset index, a typed editor plugin, a PIE verification fixture, UBT/BuildGraph/Gauntlet commands, and guarded Remote Control tuning.
+
 ## Quick start
 
 1. **Install the shared runtime** from a trusted checkout, then generate the MCP configuration:

@@ -1,0 +1,4 @@
+from agent_workflow_tools import AgentMaterialTools
+import unreal
+
+unreal.ToolsetRegistry.register_toolset_class(AgentMaterialTools)
