@@ -58,8 +58,19 @@ through execution and readback, then finish it even if work fails. The CLI
 equivalents are ue_connect.py begin, mcp_call.py, and ue_connect.py end. Follow
 [instance management](references/multi-instance.md) for the exact arguments.
 Keep the binding with its owning session and editor generation. After reconnect
-or editor restart, verify and bind the intended target again. If a write times
-out, read back the affected state before deciding whether to retry.
+or editor restart, verify and bind the intended target again. For a long
+operation, keep any backend-issued operation ID, the editor identity, and the
+test filter or asset paths. After a timeout or disconnect, query the original
+operation's status and result when available. An MCP request ID is a transport
+identifier unless the backend documents otherwise. If the operation cannot be
+identified, check the editor logs and read back the affected state. Retry a
+write only after establishing its outcome and replay safety.
+
+The UE 5.8 Automation Test toolset exposes current or most recent results
+without a run ID. Match the requested tests and check for concurrent runs
+before attributing those results. Tie compile diagnostics to the requested
+compile. Report completion, editor readback and runtime evidence separately.
+An idle compiler or empty error log can occur without a new compilation.
 
 Choose the smallest change that satisfies the request. For an existing graph,
 inspect the affected subgraph before editing it. Compile graph edits and read
@@ -72,6 +83,29 @@ Finish the task without an experience record when there is no reusable lesson.
 If retaining one, use the [experience workflow](references/experience-contribution.md)
 and record only generic facts with their actual verification. Public
 contributions require the user's explicit local opt-in.
+
+## Continue after manual editor changes
+
+Use a structured live state response when available to identify the current
+world, selection, play state and diagnostics. Check the source Blueprint,
+instance overrides and affected asset references before editing a shared
+asset. Selection changes inform later requests while an in-progress edit
+stays bound to its original target.
+
+If the host and backend support recording between turns, collect the report
+before the next turn in the same project and editor instance. Check its
+coverage and truncation, and read referenced archives when details were
+offloaded. Summarize subtree changes by the affected root, descendant count,
+and meaningful property changes. Keep raw details available for investigation.
+
+When recording is unavailable, compare targeted live reads with any
+pre-handoff snapshot. Describe the observed differences and distinguish
+actions inferred from them. Before writing again, recheck the properties the
+plan depends on. Preserve unrelated changes and surface unresolved conflicts
+where both edits affect the same value. After external file changes, verify
+whether automatic import already processed the expected revision before
+requesting an explicit import, reimport or build. Check whether that operation
+would interrupt active PIE.
 
 ## Look up the relevant reference
 
