@@ -51,6 +51,8 @@ def main():
     know = subs.add_parser("knowledge")
     know.add_argument("operation", choices=("read", "search"))
     know.add_argument("value", nargs="?", default="SKILL.md")
+    know.add_argument("--offset", type=int, default=0, help="character offset for knowledge read")
+    know.add_argument("--limit", type=int, help="character limit for read, or hit limit for search")
     args = parser.parse_args()
     try:
         if args.cmd == "build":
@@ -60,7 +62,12 @@ def main():
             value = {"contract_version": 1, "runtime_version": VERSION,
                      "protocol_versions": PROTOCOLS, "tools": TOOLS}
         elif args.cmd == "knowledge":
-            value = (knowledge.read(args.value) if args.operation == "read" else knowledge.search(args.value))
+            if args.operation == "read":
+                value = knowledge.read(args.value, args.offset, 12000 if args.limit is None else args.limit)
+            else:
+                if args.offset:
+                    raise ValueError("--offset is only available for knowledge read")
+                value = knowledge.search(args.value, 8 if args.limit is None else args.limit)
             value["package_root"] = str(ROOT)
         else:
             manager = Manager(args.home)
@@ -112,14 +119,16 @@ def main():
             elif args.cmd == "doctor":
                 store = Store(manager.home)
                 try:
-                    active = manager.active()
+                    version_info = local_version(manager)
+                    active = version_info["active"]
                     if active:
                         verify(manager.home / "packages" / active["package"])
                     value = {"runtime_version": VERSION, "active": active, "package_root": str(ROOT),
                              "python": platform.python_version(), "platform": sys.platform,
                              "gh_available": bool(shutil.which("gh")),
                              "instances": list(store.profiles()), "contribution": Queue(store).config(),
-                             "reconnect_required": local_version(manager)["reconnect_required"],
+                             "source_commit": version_info["source_commit"],
+                             "reconnect_required": version_info["reconnect_required"],
                              "update": check_update(manager.home, offline=True),
                              "live_ue_verified": False}
                 finally:

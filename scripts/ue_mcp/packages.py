@@ -226,16 +226,18 @@ class Manager:
         parent = target.parent.resolve()
         if target.name != "unreal-mcp" or target.is_symlink() or target.resolve().parent != parent:
             raise ValueError("Adapter destination must be a regular unreal-mcp folder under its skills directory")
-        body = ("---\nname: unreal-mcp\ndescription: Operate Unreal Engine through MCP; "
-                "author and verify Blueprints, scenes, materials, animation, physics and UI.\n---\n\n"
+        body = ("---\nname: unreal-mcp\ndescription: >-\n"
+                "  Use for Unreal Engine tasks such as connecting a .uproject, editing BP_ or WBP_ assets,\n"
+                "  inspecting levels and logs, compiling and verifying changes, running UE batch jobs,\n"
+                "  or extending a Toolset or an Agent Skill registered inside Unreal.\n---\n\n"
                 "# Unreal MCP shared runtime\n\n"
                 "Use the connected Unreal MCP tools. First call ue_status for shared version/update status, "
-                "then ue_knowledge_read with path SKILL.md; "
+                "then ue_knowledge_read with path SKILL.md. Follow next_offset until complete; "
                 "load relevant domain references through the knowledge tools. Begin an explicitly "
                 "selected instance task, execute and verify, then call ue_finish_task. "
                 "Preserve user authorization and local contribution preferences.\n\n"
                 "If MCP is unavailable, use this host-neutral launcher:\n\n"
-                "    python \"" + str(self.home / "launch.py") + "\" knowledge read SKILL.md\n\n"
+                "    python \"" + str(self.home / "launch.py") + "\" knowledge read SKILL.md --limit 24000\n\n"
                 "It returns the current shared instructions. Their relative script/reference paths "
                 "resolve against the returned package_root. Command-line helpers remain available there.\n"
                 "Generate the client's MCP configuration with:\n\n"

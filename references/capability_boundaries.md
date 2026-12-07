@@ -20,7 +20,15 @@
 > - `[UNV]` = unverified / needs a target asset or a write probe (out of scope this pass)
 > - `[BLOCK]` = known blocker (modal / server-killing)
 
-## 0. TL;DR verdicts
+## Version quick reference
+
+| Decision | UE 5.7 | UE 5.8.3/5.8.4 | UE 5.9.0 |
+|---|---|---|---|
+| Tool naming | Use the selected backend's live schema. Editor capability remains unverified. | See the 5.8.3 inventory and check the live namespace. | Namespaces and method names changed. Start with the 5.9 inventory and confirm live names. |
+| Console, file I/O, source control and profiling | Unverified on an editor. | See the 5.8 tool boundaries below. | Additional toolsets were observed. Check §§6.3–6.5 for the evidence for each operation. |
+| Level Blueprint | Unverified on an editor. | API and open attempts are recorded in §6.2. | Opening the editor was reproduced in §6.7. Graph reads through the tested MCP APIs remained unavailable. |
+
+## 0. UE 5.8 verdicts
 
 | Question | Verdict |
 |---|---|

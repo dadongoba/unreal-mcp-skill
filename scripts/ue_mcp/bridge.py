@@ -14,6 +14,7 @@ from .transport import MCPError, is_discovery, TransportError
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
 INSTRUCTIONS = (
     "Start with ue_status for runtime/update status, then read ue_knowledge_read(path='SKILL.md'). "
+    "Continue at next_offset until the entrypoint is complete. "
     "For authorized initial project setup/connect, ue_setup_project detects the engine and installs a matching reviewed upstream plugin. "
     "Check ue_capabilities for a new backend; tool schemas are not behavior certification. Select/register the intended "
     "UE instance, begin a task, use ue_call with that task_id, verify the UE result, then "
@@ -116,10 +117,11 @@ class Session:
         store = self.store()
         try:
             if name == "ue_status":
-                return {"version": VERSION, "contract_version": 1,
+                update = check_update(store.root)
+                return {"version": VERSION, "contract_version": 1, "source_commit": update["source_commit"],
                         "instances": list(store.profiles().values()),
                         "experience": Queue(store).config(), "instructions": INSTRUCTIONS,
-                        "update": check_update(store.root)}
+                        "update": update}
             if name == "ue_check_update":
                 return check_update(store.root, **args)
             if name == "ue_capabilities":

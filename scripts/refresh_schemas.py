@@ -13,10 +13,11 @@ Usage:
 """
 import argparse
 import glob
-import json
 import os
 import re
 import sys
+
+from ue_mcp.transport import MCPError
 
 STOPWORDS = {"str", "ref", "bool", "int", "float", "num", "obj", "optional", "empty",
              "all", "none", "true", "false", "eg", "ie", "etc", "and", "or", "the",
@@ -141,76 +142,99 @@ def offline_check(sd):
     print("--- offline summary: {} DRIFT, {} WARN, {} single-source INFO ---".format(drift, warn, info))
     if drift:
         print("ACTION: fix DRIFT rows first (same tool, disjoint params = one side is stale).")
-    return schemas
+    coverage_failed = not (set(schemas) & set(caps))
+    if coverage_failed:
+        print("FAILED: no overlapping documented tools could be checked")
+    return schemas, bool(drift or coverage_failed)
 
 
-def live_check(schemas, url):
-    print("")
-    print("=== LIVE PULL: describe_toolset x {} (UE must be running) ===".format(len(TOOLSETS)))
-    from snapshot_toolsets import Client
-    client = Client(url)
-    client.connect()
+def live_check(schemas, url, selected=None, identity_check=None):
+    from snapshot_toolsets import Client, describe_tools, list_toolsets
 
+    failures = 0
     live_map = {}
-    for ts in TOOLSETS:
-        try:
-            txt = client.call("describe_toolset", {"toolset_name": ts})
-            sigs = re.findall(r'"name"\s*:\s*"([^"]+)"\s*,\s*"inputSchema"\s*:\s*(\{"type":"object".*?\})', txt)
-            for name, schema in sigs:
-                n = name.split(".")[-1]
-                props = re.findall(r'"([A-Za-z0-9_]+)"\s*:\s*\{', schema)
-                uniq = []
-                for p in props:
-                    if p not in uniq:
-                        uniq.append(p)
-                live_map[n] = uniq
-            print("{}: {} tools parsed".format(ts, len(sigs)))
-        except Exception as e:
-            print("{} FAILED: {}".format(ts, e))
+    with Client(url, timeout=180) as client:
+        available, _ = list_toolsets(client)
+        toolsets = selected or [name for name in TOOLSETS if name in available] or available
+        print(f"=== LIVE PULL: {len(toolsets)} toolsets ===")
+        for name in dict.fromkeys(toolsets):
+            try:
+                if name not in available:
+                    raise ValueError("Toolset absent from live inventory")
+                tools = describe_tools(client, name)
+                live_map.update(tools)
+                print(f"{name}: {len(tools)} tools parsed")
+            except (MCPError, ValueError) as error:
+                failures += 1
+                print(f"{name} FAILED: {error}")
+        if identity_check:
+            identity_check()
 
-    print("")
-    client.close()
+    by_short_name = {}
+    for name in live_map:
+        by_short_name.setdefault(name.rsplit(".", 1)[-1], []).append(name)
     print("=== LIVE vs tool_schemas.md diff ===")
-    ld = lw = 0
-    for t in sorted(live_map):
-        if t in schemas:
-            lp, sp = live_map[t], schemas[t]
-            inter = [x for x in lp if x in sp]
-            if not inter and lp and sp:
-                print("LIVE-DRIFT  {}: live=[{}] schemas=[{}]".format(t, ",".join(lp), ",".join(sp)))
-                ld += 1
-            else:
-                only_l = [x for x in lp if x not in sp]
-                if only_l:
-                    print("LIVE-WARN   {}: live-only params {} (schemas may omit optionals)".format(t, only_l))
-                    lw += 1
-        else:
-            print("LIVE-INFO   {}: not in tool_schemas.md".format(t))
-    print("--- live summary: {} DRIFT, {} WARN ---".format(ld, lw))
-    print("NOTE: live pull is best-effort regex parsing; treat LIVE-DRIFT as investigate, not gospel.")
+    checked = drift = warnings = 0
+    for documented, params in sorted(schemas.items()):
+        names = [documented] if documented in live_map else by_short_name.get(documented, [])
+        if len(names) > 1:
+            failures += 1
+            print(f"LIVE-FAILED {documented}: ambiguous documentation key ({', '.join(names)})")
+            continue
+        if not names:
+            continue
+        name = names[0]
+        checked += 1
+        live = set(live_map[name])
+        missing = sorted(set(params) - live)
+        extra = sorted(live - set(params))
+        if missing:
+            drift += 1
+            print(f"LIVE-DRIFT {name}: documented parameters absent: {', '.join(missing)}")
+        if extra:
+            warnings += 1
+            print(f"LIVE-WARN {name}: undocumented parameters: {', '.join(extra)}")
+    print(f"--- live summary: {checked} compared, {drift} DRIFT, {warnings} WARN, {failures} FAILED ---")
+    return bool(drift or failures or not checked)
 
 
 def main():
+    from ue_mcp.instances import InstanceError, Store, process_identity
+
     ap = argparse.ArgumentParser(description="Cross-platform schema drift guard")
+    ap.add_argument("--strict", action="store_true", help="fail on confirmed drift or missing check coverage")
     ap.add_argument("--live", action="store_true", help="also pull live UE schemas")
+    ap.add_argument("--toolset", action="append", help="exact live toolset to check; repeat to select multiple")
     ap.add_argument("--url", help="MCP server URL")
     ap.add_argument("--instance")
     ap.add_argument("--state-dir")
     args = ap.parse_args()
+    if args.toolset and not args.live:
+        ap.error("--toolset requires --live")
 
-    sd = skill_dir()
-    schemas = offline_check(sd)
+    schemas, failed = offline_check(skill_dir())
     if args.live:
-        from ue_mcp.instances import Store
-        store = Store(args.state_dir)
         try:
-            url = store.resolve(args.instance, args.url)["url"]
-        finally:
-            store.close()
-        live_check(schemas, url)
+            store = Store(args.state_dir)
+            try:
+                profile = store.resolve(args.instance, args.url)
+            finally:
+                store.close()
+            check = None
+            if profile.get("project"):
+                identity = process_identity(profile["url"], profile["project"])
+
+                def check():
+                    if process_identity(profile["url"], profile["project"]) != identity:
+                        raise InstanceError("Editor changed during live schema checks")
+
+            failed |= live_check(schemas, profile["url"], args.toolset, check)
+        except (InstanceError, MCPError, OSError, ValueError) as error:
+            print(f"LIVE FAILED: {error}", file=sys.stderr)
+            failed = True
     else:
-        print("")
-        print("(offline mode only - add --live with UE running to also diff live server schemas)")
+        print("\n(offline mode only - add --live with UE running to also diff live server schemas)")
+    return int(args.strict and failed)
 
 
 if __name__ == "__main__":

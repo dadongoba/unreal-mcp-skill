@@ -99,13 +99,20 @@ def run():
     except Exception as e:
         check("dsl EXC:" + str(e)[:60], False)
 
-    # 7. compile (idempotent)
+    # 7. Compile and require explicit confirmation from the selected tool.
     try:
-        call("compile_blueprint", {"blueprint": bp})
-        check("compile", True)
+        response = call("compile_blueprint", {"blueprint": bp})
+        result = rv(response)
+        if isinstance(response, dict) and response.get("isError") is True:
+            check("compile: tool reported an error", False)
+        elif isinstance(result, bool):
+            check("compile", result)
+        else:
+            checks.append("UNKNOWN  compile: inspect compiler diagnostics and Blueprint status")
     except Exception as e:
-        check("compile EXC:" + str(e)[:60], False)
+        checks.append("UNKNOWN  compile: " + str(e)[:60])
 
-    fails = [c for c in checks if c.startswith("FAIL")]
-    return {"checks": checks, "summary": ("ALL PASS (" + str(len(checks)) + " checks)") if not fails
-            else (str(len(fails)) + " FAIL / " + str(len(checks)) + " checks")}
+    fails = sum(c.startswith("FAIL") for c in checks)
+    unknown = sum(c.startswith("UNKNOWN") for c in checks)
+    return {"checks": checks, "summary": (f"{fails} FAIL, {unknown} UNKNOWN / {len(checks)} checks"
+                                          if fails or unknown else f"ALL PASS ({len(checks)} checks)")}

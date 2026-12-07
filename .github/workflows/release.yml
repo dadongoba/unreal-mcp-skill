@@ -18,11 +18,13 @@ jobs:
           persist-credentials: false
       - name: Verify runtime and published knowledge
         run: python -X utf8 -m unittest discover -s tests -v
+      - name: Check documented schemas
+        run: python -X utf8 scripts/refresh_schemas.py --strict
       - name: Build portable package
         run: python scripts/unreal_mcp.py build --output dist/unreal-mcp-$(python -c 'import sys;sys.path.insert(0,"scripts");from ue_mcp import VERSION;print(VERSION)').zip
       - name: Validate release tag
         if: startsWith(github.ref, 'refs/tags/')
-        run: python -c 'import os,json; m=json.load(open("dist/release.json")); assert os.environ["GITHUB_REF_NAME"] == "v"+m["version"]'
+        run: python -c 'import os,json,subprocess; m=json.load(open("dist/release.json")); assert os.environ["GITHUB_REF_NAME"] == "v"+m["version"]; assert m["source_commit"] == subprocess.check_output(["git","rev-parse","HEAD"], text=True).strip()'
       - name: Publish source-bound artifacts
         if: startsWith(github.ref, 'refs/tags/')
         env:

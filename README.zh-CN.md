@@ -14,10 +14,10 @@
 - **场景 / 物理 / 碰撞** —— 组件选取规则、触发器模式、运行时物理激活
 - **材质 / UMG / Niagara / Sequencer / PCG / ControlRig / 骨骼网格** —— 每个领域都有验证过的流程
 - **一键连接（One-Click Connect）** —— `ue_connect.py` 自动诊断编辑器/端口/插件状态并帮你启动 UE（对新手友好）
-- **踩坑法则库** —— 从真实故障复盘提炼出的 17 组法则（G1-G17）：调色板名与工具 id 的命名空间差异、Cast 节点命名陷阱、中文语言环境的显示名本地化、幽灵端口占用……
+- **踩坑法则库** —— 从真实故障复盘提炼出的通用与分领域法则：调色板名与工具 id 的命名空间差异、Cast 节点命名陷阱、中文语言环境的显示名本地化、幽灵端口占用……
 - **离线节点字典 + 检索工具** —— 1665 个节点的字典 + PIE 验证过的补充节点，秒级检索
 
-每条规则都带有可信度标签：`[VERIFIED <日期> UE<版本>-<语言>]`（经 PIE 验证）、`[DOC]`（来自官方文档）或 `[UNVERIFIED]`（未验证）。
+证据标签区分实测记录（`[VERIFIED <日期> UE<版本>-<语言>]`）、文档记载（`[DOC]`）和待验证结论（`[UNVERIFIED]`）。具体验证方法见对应证据。
 
 ## 三层接入 —— 按任务选层
 
@@ -29,7 +29,7 @@
 | 活编辑器层 | 连接到运行中编辑器的 MCP `ue_*` 工具 | 创作并验证图表、场景、资产 |
 | 批处理 CLI 层 | `UnrealEditor-Cmd.exe`（无头，启动即退出） | 批量编译/校验/烘焙，跨大量资产的脚本任务 |
 
-批处理层就是 UE 自带的命令行 —— `CompileAllBlueprints`、`DataValidation`、commandlet、`-run=pythonscript`，已在 5.8.4 测试床上端到端验证。它**不占用**编辑器实例。执行任务前请阅读[UE 原生 CLI 批处理](references/ue-cli-batch.md)；它的任务锁和副作用与 MCP 调用不同。
+批处理层就是 UE 自带的命令行 —— `CompileAllBlueprints`、`DataValidation`、commandlet、`-run=pythonscript`，已在 5.8.4 测试床上端到端验证。它**不占用**编辑器实例。会写入项目状态的任务使用 `scripts/ue_batch.py`，详见[UE 原生 CLI 批处理](references/ue-cli-batch.md)的项目互斥与日志说明。
 
 ## 快速开始
 
@@ -68,6 +68,8 @@
 
 ## 版本化能力知识（5.7 / 5.8 / 5.9）
 
+已记录的 UE 5.8.4 测试环境有 52 个工具集，UE 5.9.0 测试环境有 106 个。这些数量对应具体构建和已启用的插件。目标编辑器的能力以实时发现为准。
+
 能力结论是按版本限定的，不会跨版本继承。每个引擎大版本一份基线：`ue583_baseline.json`（5.8.3）、`ue59_baseline.json`（5.9.0）、`ue57_baseline.json`（5.7 占位，全部 `[UNV]`）。`[ABS]`（确认不存在）结论只对采集它的具体 build + 工具集集合有效；超过一个小版本即降为 `[STALE]`。
 
 - **UE 5.9** 新增了若干工具集，推翻了 5.8 的多条“不可能”结论（控制台命令、文件 I/O、源码控制、性能分析、MetaSound、Gameplay Ability 创作），并全量重命名了工具集命名空间。承诺某项能力前，务必先读对应版本的复查结论，见[能力边界](references/capability_boundaries.md) §6.3–§6.5。
@@ -102,11 +104,11 @@
 
 ## ⚠️ 已知限制：请使用英文版编辑器界面
 
-本技能是基于 **英文（EN）编辑器语言** 的 UE 5.8 验证的。
+已记录的 UE 5.8 和 UE 5.9 编辑器验证使用 **英文（EN）界面**。
 通过 MCP 驱动编辑器时，**不要**把编辑器切成中文（或其他本地化界面）：
 
 - 节点的 `type_id` 是按调色板/注册表名称匹配的。在本地化编辑器里，部分类别会被改名（例如 Cast 类别 `Utilities|Casting|` 在中文编辑器里显示为 `工具|Casting|`），导致按 id 创建节点静默失败。
-- 本仓库中每条已验证的规则都标注为 `[VERIFIED ... UE5.8-EN]` —— 仅在英文语言环境的编辑器上验证过。
+- 验证标签记录实际测试的构建版本和编辑器语言。应用到其他构建或语言前，请检查对应版本的证据。
 
 **如果你的编辑器是中文**：通过 `Edit → Editor Preferences → Region & Language → Editor Language = English` 切换，然后重启编辑器。注意控制台命令 `culture = en` **无效** —— 它不会影响蓝图节点的显示名（详见 `references/ue_conventions.md` 第 10 节）。
 
@@ -121,8 +123,11 @@
 ## 仓库结构
 
 ```
-SKILL.md                     # 路由表 + 法则库（G1-G17）+ 各类协议 —— 从这里开始读
+SKILL.md                     # 任务路由、执行和验证流程 —— 从这里开始读
 references/
+  core-workflows.md          # 编写法则、分领域索引与验证级别
+  toolset-authoring.md       # 新建和扩展 Unreal Toolset
+  project-agent-skill-authoring.md # 编写注册在 Unreal 内的 Skill
   capabilities/*.md          # 11 个分领域能力文档（设计规则 + 工具参数）
   capability_boundaries.md   # 按版本的可做性地图 + §6 复测 + §8 隔离策略
   ue-cli-batch.md            # 第三层：无头原生 CLI / commandlet
@@ -152,7 +157,7 @@ scripts/
 
 ## 贡献
 
-本技能是自维护的：凡是被诊断并验证过的失败，都会被沉淀为法则条目（见 SKILL.md 的 *Self-Maintenance Protocol*）。最有价值的 PR 是来自真实 PIE 运行的 `[VERIFIED]` 经验。
+提交已诊断并验证的经验时，请遵循[经验贡献流程](references/experience-contribution.md)。[核心工作流](references/core-workflows.md#self-maintenance-protocol)说明了验证经验在知识库中的组织方式。
 
 ## 许可
 

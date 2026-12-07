@@ -135,7 +135,7 @@ Template-verified type_ids (those already cited in templates/dsl_syntax/node_typ
 Placed instances do NOT pick up template edits — re-place after compile+save (stale PIE bindings) (#25). WorldSettings GameMode override via set_properties (#34, archived). Level blueprints are lazily created (open once in editor first); `LS_*.uasset` = LevelSequence, NOT a level; prefer cross-BP calls / GameMode BP over level blueprints (#47). Instance component struct props apply FIRST SCALAR ONLY — set single-leaf structs per call, or re-place from template (#53). Object refs: CDO TEMPLATE component refs ARE settable; RUNTIME-INSTANCE object vars and ASSET-level refs (SkeletalMesh→Skeleton) are NOT (2026-08-29) — fix at the right layer or re-import.
 
 ### G10 [Other] Environment & session traps (#4 #6 #15 #16 #18 #22)
-Scripts abort on first tool error (try/except does NOT catch) — keep idempotent, results[] lists, risky calls last (#4-family, active #42). UE must be up before Codely starts or MCP tools never register (#15). write_file needs absolute paths into Content/Saved (#16). Native dialogs (firewall/Restore Packages) block headlessly — see screen_control.md (#18). SlateInspector recovers via Observe cycle + 5s wait (#22). Console/OutputLog drawer + LiveCoding specifics: archived #17 #21 #23 #39; Sequencer/Niagara/SaveGame specifics: archived #31 #32 #36 #37 — `references/pitfalls_archive.md`.
+Scripts abort on first tool error (try/except does NOT catch) — keep idempotent, results[] lists, risky calls last (#4-family, active #42). Historical native Codely session behavior (#15): starting Codely before UE could leave its tool catalog empty. The managed bridge can start before Unreal. write_file needs absolute paths into Content/Saved (#16). Native dialogs (firewall/Restore Packages) block headlessly — see screen_control.md (#18). SlateInspector recovers via Observe cycle + 5s wait (#22). Console/OutputLog drawer + LiveCoding specifics: archived #17 #21 #23 #39; Sequencer/Niagara/SaveGame specifics: archived #31 #32 #36 #37 — `references/pitfalls_archive.md`.
 
 ### G11 [Flow] Scene placement reality (#20 #24 #44)
 OpenWorld terrain buries actors — `trace_world` BEFORE placing, keep above ground (#24). PIE instances live at `/Memory/UEDPIE_N_` paths — use those for live reads (#20). Read PlayerStart transform first; place demos 800-1200 units along its facing; FocusOnActors after (#44).
@@ -205,7 +205,7 @@ references/toolset_map.md (2026-08-29 survey; toolset inventory re-verified 2026
 | Task | Approach | Why |
 |------|----------|-----|
 | Any tool call (native `call_tool` in tool list) | **Pattern 0 first** | 1 call, no HTTP/PowerShell overhead |
-| Native tools absent (Codely started before UE) | Pattern A/B fallback | session didn't register MCP tools |
+| Native tool catalog is empty after startup | Refresh client discovery and check the selected instance | Historical Codely case #15 |
 | Create blueprint with logic | Pattern C (.py file) | Batch in single round-trip |
 | Complex blueprint (10+ nodes) | .py via ProgrammaticToolset | Batch, avoids multiple round-trips |
 | Discover unknown node types | `find_node_types` at runtime | Dynamic, no hardcoded type_ids |

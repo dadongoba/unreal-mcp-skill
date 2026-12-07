@@ -3,6 +3,16 @@
 All notable changes to this skill. Format: one version block per batch; the authoritative
 runtime version lives in scripts/ue_mcp/__init__.py and domain facts live in references.
 
+## v3.21.0
+
+- Add strict schema checks in CI and release builds, structured live tool inventory
+  capture, and explicit Blueprint compile failure or unknown results.
+- Report the running package source revision, add knowledge pagination and
+  Chinese query aliases, and expose versioned baselines and the template index.
+- Add a managed native batch launcher with project locking and captured output.
+- Add live project Agent Skill discovery, Unreal extension authoring guides and
+  version-scoped UE 5.8/5.9 capability routing. UE 5.7 remains unverified on-engine.
+
 ## v3.20.0 (2026-10-20)
 
 - Automatic project setup detects UE version and discovers matching stable
