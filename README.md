@@ -37,6 +37,8 @@ The [project workflow](references/project-development.md) adds an offline asset 
 
 ## Quick start
 
+Installing with `install --source .` uses the checked-out revision. For the published portable package, see [GitHub Releases](https://github.com/dadongoba/unreal-mcp-skill/releases). The update check follows published Releases, so a newer version in `master` may require a source install until its portable package is published. Use `doctor` to check the active version and source revision when available.
+
 1. **Install the shared runtime** from a trusted checkout, then generate the MCP configuration:
    ~~~text
    python scripts/unreal_mcp.py install --source .

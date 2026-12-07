@@ -37,6 +37,8 @@
 
 ## 快速开始
 
+`install --source .` 安装当前检出的源码。已发布的便携包见 [GitHub Releases](https://github.com/dadongoba/unreal-mcp-skill/releases)。自动更新检查以已发布的 Release 为准。若 `master` 上已有更新版本而便携包尚未发布，可通过源码安装。安装后用 `doctor` 查看当前版本和可用的源码提交号。
+
 1. **安装共享运行时**，在可信的仓库目录执行：
    ~~~text
    python scripts/unreal_mcp.py install --source .
