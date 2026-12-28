@@ -7,7 +7,7 @@ description: >-
   Sequencer, ControlRig, PCG and UMG. Includes local experience capture and
   explicitly opted-in contributions to dadongoba/unreal-mcp-skill.
 metadata:
-  version: "3.21.0"
+  version: "3.22.0"
 ---
 
 # Unreal MCP
@@ -31,6 +31,20 @@ inspection.
 
 ## Select the target and discover tools
 
+Use one installation for UE 5.8 and 5.9. Read the per-instance `route` in
+`ue_capabilities` and `ue_begin_task`. Follow its guidance and references for
+this task. Supply the task ID to `ue_knowledge_search` during live work. For
+common reads prefer [ue_inspect](references/version-routing.md) when
+`inspection_available` is true. It selects the version's operation and
+checks the current schema. Keep explicit `ue_call` names and arguments
+native to that editor. Never translate writes mechanically across versions.
+
+On `conflict`, check the actual editor build, registered engine and project
+association before editing. For `provisional` routes verify the live contract.
+For unknown versions and non-Epic backends use their advertised schemas.
+Rebind after a restart. Never transfer a task, object path or revision to
+another editor based on the last version used.
+
 For live work, resolve the intended .uproject and editor instance before calling
 project tools. Use ue_status when you need the instance list or runtime status.
 For an unavailable connection, diagnose the selected project and listener before
@@ -46,7 +60,7 @@ generation. Match the live names and arguments. Handle other backends through
 their [advertised interface](references/backends.md). A capability listed in a
 baseline or a schema still needs verification for the task.
 
-When the inventory advertises plural `describe_toolsets`, consult
+For a UE 5.9 route with plural `describe_toolsets`, consult
 [native UE 5.9 discovery and Blueprint schemas](references/ue59-schemas.md).
 Check the [UE 5.9 capability audit](references/validation/ue59-boundaries.md)
 for observed behavior. On CL 61469031, the read-labelled MVVM calls

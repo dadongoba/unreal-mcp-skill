@@ -85,7 +85,7 @@ def main():
 
     def invoke(toolset, name, arguments):
         report["step"] = name
-        return unpack(call(store, name, arguments, args.instance, args.task_id, toolset))
+        return unpack(call(store, name, arguments, args.instance, args.task_id, toolset, ue59_only=True))
 
     try:
         if args.command == "read":

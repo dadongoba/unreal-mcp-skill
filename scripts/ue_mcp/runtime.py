@@ -6,6 +6,7 @@ from .experience import ExperienceError, Queue
 from .instances import InstanceError, process_identity
 from .transport import Client, is_discovery
 from .backends import dispatch, discover
+from .version_router import inspect_live, require_ue59, route
 
 
 def capabilities(store, instance):
@@ -15,11 +16,39 @@ def capabilities(store, instance):
         result = discover(client, profile.get("backend", "epic-toolsets"))
         if process_identity(profile["url"], profile["project"]) != identity:
             raise InstanceError("Editor changed during capability discovery")
-    return dict(result, instance=instance, identity_verified=True)
+    return dict(result, instance=instance, identity_verified=True, route=route(profile, identity, result))
+
+
+def task_route(profile, identity):
+    """Attach guidance to the verified generation, without making discovery a lease prerequisite."""
+    if not identity.get("url"):
+        return route(profile, identity)
+    try:
+        with Client(profile["url"], timeout=15) as client:
+            caps = discover(client, profile.get("backend", "epic-toolsets"))
+    except (MCPError, ValueError, OSError):
+        return dict(route(profile, identity), discovery_error="Live discovery unavailable. Recheck ue_capabilities")
+    if process_identity(profile["url"], profile["project"]) != identity:
+        raise InstanceError("Editor changed during version detection")
+    return route(profile, identity, caps)
+
+
+def inspect(store, instance, task_id, operation, target=None):
+    profile = store.resolve(instance)
+    with store.write_guard(profile, task_id) as identity:
+        def verify():
+            if process_identity(profile["url"], profile["project"]) != identity:
+                raise InstanceError("Editor changed during inspection. Begin a new task")
+            store.verify_task(profile, task_id, identity)
+
+        with Client(profile["url"], timeout=30) as client:
+            caps = discover(client, profile.get("backend", "epic-toolsets"))
+            verify()
+            return inspect_live(client, route(profile, identity, caps), operation, target, verify)
 
 
 def call(store, tool, arguments=None, instance=None, task_id=None, toolset=None,
-         url=None, timeout=120):
+         url=None, timeout=120, *, ue59_only=False):
     if not isinstance(tool, str) or not tool or arguments is not None and not isinstance(arguments, dict):
         raise ValueError("Supply a tool name and an arguments object")
     if isinstance(timeout, bool) or not 1 <= timeout <= 120:
@@ -32,6 +61,8 @@ def call(store, tool, arguments=None, instance=None, task_id=None, toolset=None,
         with Client(profile["url"], timeout=timeout) as client:
             return dispatch(client, backend, tool, arguments, toolset)
     with store.write_guard(profile, task_id) as identity:
+        if ue59_only:
+            require_ue59(profile, identity)
         with Client(profile["url"], timeout=timeout) as client:
             def verify_before_send():
                 if process_identity(profile["url"], profile["project"]) != identity:

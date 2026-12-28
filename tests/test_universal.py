@@ -71,6 +71,8 @@ class BridgeTests(unittest.TestCase):
         task = self.begin()
         other = initialized(self.root)
         for name, args in (("ue_finish_task", {"task_id": task}),
+                           ("ue_knowledge_search", {"task_id": task, "query": "blueprint"}),
+                           ("ue_inspect", {"task_id": task, "instance": "test", "operation": "pie_state"}),
                            ("ue_editor_changes", {"task_id": task, "instance": "test", "action": "mark"}),
                            ("ue_asset_review", {"task_id": task, "instance": "test"}),
                            ("ue_niagara_pie", {"task_id": task, "instance": "test", "package": "/Game/NS",
@@ -231,6 +233,13 @@ class PackageTests(unittest.TestCase):
         self.archive = self.root / ("unreal-mcp-" + VERSION + ".zip")
         self.metadata = build(ROOT, self.archive)
         self.manager = Manager(self.root / "shared")
+
+    def test_portable_package_contains_router_and_route_references(self):
+        with zipfile.ZipFile(self.archive) as archive:
+            for path in ("scripts/ue_mcp/version_router.py", "references/version-routing.md",
+                         "references/ue583_baseline.json", "references/ue59-schemas.md",
+                         "references/validation/ue59-browser.html", "references/validation/ue59-audit-cl61469031.csv"):
+                self.assertIn(path, archive.namelist())
 
     def tearDown(self):
         self.tmp.cleanup()

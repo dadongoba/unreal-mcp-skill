@@ -54,7 +54,9 @@ def package_files(root):
             selected.append(root / name)
     for name in ("scripts", "references", "schemas", "knowledge/published"):
         selected += [p for p in (root / name).rglob("*") if p.is_file()
-                     and p.suffix in {".py", ".ps1", ".md", ".json", ".txt"}
+                      and (p.suffix in {".py", ".ps1", ".md", ".json", ".txt"}
+                           or p.relative_to(root).as_posix() in {"references/validation/ue59-browser.html",
+                                                                "references/validation/ue59-audit-cl61469031.csv"})
                      and "__pycache__" not in p.parts]
     selected += [p for p in (root / "integrations").rglob("*") if p.is_file()
                  and p.suffix in {".uplugin", ".cs", ".cpp", ".h", ".py", ".xml"}

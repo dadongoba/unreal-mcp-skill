@@ -29,7 +29,7 @@ AVATAR = {"name": "unreal", "inputSchema": {"type": "object", "oneOf": [
 
 
 class NativeServer:
-    def __init__(self, tools):
+    def __init__(self, tools, respond=None):
         self.tools, self.calls = tools, []
         parent = self
 
@@ -50,7 +50,8 @@ class NativeServer:
                     result = {"tools": parent.tools}
                 else:
                     parent.calls.append(value["params"])
-                    result = {"content": [{"type": "text", "text": "observed"}]}
+                    result = (respond(value["params"]) if respond else
+                              {"content": [{"type": "text", "text": "observed"}]})
                 raw = json.dumps({"jsonrpc": "2.0", "id": value["id"], "result": result}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")

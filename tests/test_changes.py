@@ -80,7 +80,7 @@ class ManagedHandoffTests(unittest.TestCase):
         self.store = Store(tmp.name)
         self.addCleanup(self.store.close)
         project = Path(tmp.name) / "Test.uproject"
-        project.write_text("{}")
+        project.write_text('{"EngineAssociation":"5.9"}')
         self.profile = self.store.register("p", project)
         self.session = initialized(tmp.name)
         self.addCleanup(self.session.close)

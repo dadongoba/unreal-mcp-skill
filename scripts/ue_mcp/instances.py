@@ -137,13 +137,16 @@ def process_identity(url, project):
         else:
             started = _run(["ps", "-p", str(pid), "-o", "lstart="])
         data = {"pid": pid, "started": started, "executable": argv[0]}
-    executable = Path(data.get("executable") or argv[0]).name.lower()
-    if executable not in {"unrealeditor", "unrealeditor.exe"}:
+    binary = Path(data.get("executable") or argv[0])
+    if binary.name.lower() not in {"unrealeditor", "unrealeditor.exe"}:
         raise InstanceError("The listener is not an UnrealEditor process")
     projects = [canonical(arg) for arg in argv if arg.lower().endswith(".uproject")]
     if canonical(project) not in projects or not data.get("started"):
         raise InstanceError("The listener does not match the registered project")
-    return {"pid": int(data["pid"]), "started": str(data["started"]),
+    from .version_router import editor_build
+    executable = canonical(binary) if binary.is_absolute() else None
+    return {"pid": int(data["pid"]), "started": str(data["started"]), "executable": executable,
+            "build": editor_build(executable) if executable else None,
             "project": canonical(project), "url": endpoint(url)}
 
 

@@ -5,6 +5,12 @@ runtime version lives in scripts/ue_mcp/__init__.py and domain facts live in ref
 
 ## Unreleased
 
+## v3.22.0
+
+- Select UE 5.8 or 5.9 guidance per editor generation using its build, project association and live MCP schema. Report conflicts and preserve independent task bindings.
+- Add schema-checked `ue_inspect` and CLI reads, task-aware knowledge search and version guards for UE 5.9 workflows.
+- Add asset watching, review, refresh, dependency checks, editor handoff, Blueprint revision checks, IK evaluation and Niagara PIE measurements. Include the capability audit and offline browser in portable packages.
+
 - Recover long-running editor operations by checking the original result after reconnecting, and tie compile and runtime evidence to the requested operation.
 - Resume work after manual editor changes using scoped recordings, response archives, or targeted before/after reads.
 - Clarify the difference between installing from a source checkout and updating from a published portable release.

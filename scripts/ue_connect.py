@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 from ue_mcp.instances import InstanceError, Store, process_identity, project_is_running
 from ue_mcp.transport import Client, MCPError
 from ue_mcp.backends import BACKENDS
+from ue_mcp import runtime
+from ue_mcp.version_router import OPERATIONS, route
 from snapshot_toolsets import parse_toolsets
 
 REQUIRED_PLUGINS = ["ModelContextProtocol", "ToolsetRegistry", "EditorToolset",
@@ -64,7 +66,10 @@ def check(profile):
         capabilities = discover(client, profile.get("backend", "epic-toolsets"))
         toolsets = []
         if capabilities["backend"] == "epic-toolsets":
-            result = client.call("list_toolsets")
+            if any(t["name"] == "list_toolsets" for t in capabilities["tools"]):
+                result = client.request("tools/call", {"name": "list_toolsets", "arguments": {}})
+            else:
+                result = client.call("list_toolsets")
             text = "\n".join(item.get("text", "") for item in result.get("content", []))
             toolsets, _ = parse_toolsets(text)
         if identity and process_identity(profile["url"], profile["project"]) != identity:
@@ -72,6 +77,7 @@ def check(profile):
     print(json.dumps({"instance": profile.get("name"), "url": profile["url"],
                       "identity_verified": identity is not None,
                       "identity": identity, "toolsets": len(toolsets),
+                      "route": route(profile, identity, capabilities),
                       "capabilities": capabilities}, indent=2))
     return identity
 
@@ -150,6 +156,10 @@ def main():
     begin = sub.add_parser("begin", parents=[common])
     begin.add_argument("--task-id", required=True)
     begin.add_argument("--lease-seconds", type=int, default=900)
+    inspect = sub.add_parser("inspect", parents=[common])
+    inspect.add_argument("--task-id", required=True)
+    inspect.add_argument("--operation", choices=list(OPERATIONS), required=True)
+    inspect.add_argument("--target")
     end = sub.add_parser("end", parents=[common])
     end.add_argument("--task-id", required=True)
     args = ap.parse_args()
@@ -193,12 +203,20 @@ def main():
             profile = store.resolve(args.instance, args.url)
             if getattr(args, "port", None) and urlsplit(profile["url"]).port != args.port:
                 raise InstanceError("Register the requested port explicitly before using it")
+        if args.cmd == "inspect":
+            if not profile.get("name"):
+                raise InstanceError("A registered instance is required")
+            result = runtime.inspect(store, profile["name"], args.task_id, args.operation, args.target)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         if args.cmd == "begin":
             if not profile.get("name"):
                 raise InstanceError("Register an instance before beginning a write task")
             identity = process_identity(profile["url"], profile["project"])
+            selected = runtime.task_route(profile, identity)
             store.begin(profile, args.task_id, identity, args.lease_seconds)
             print("Task bound: {} -> {}".format(args.task_id, profile["name"]))
+            print(json.dumps({"route": selected}, ensure_ascii=False))
             return 0
         if args.cmd == "launch":
             return launch(store, profile, args.fix_plugins)

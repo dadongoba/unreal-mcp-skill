@@ -40,12 +40,14 @@ def description_method(client):
     return "describe_toolset"
 
 
-def describe_tools(client, toolset, method="describe_toolset", *, definitions=False):
+def describe_tools(client, toolset, method="describe_toolset", *, definitions=False, native=False):
     if method == "describe_toolsets":
         result = client.request("tools/call", {
             "name": method,
             "arguments": {"toolset_names": [toolset], "include_schemas": True},
         })
+    elif native:
+        result = client.request("tools/call", {"name": method, "arguments": {"toolset_name": toolset}})
     else:
         result = client.call(method, {"toolset_name": toolset})
     payloads = [result.get("structuredContent"), result]

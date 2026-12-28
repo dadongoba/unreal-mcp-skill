@@ -11,6 +11,7 @@ from .backends import discover
 from .instances import InstanceError, process_identity
 from .native import unpack
 from .transport import Client, MCPError
+from .version_router import require_ue59
 
 ASSET = "EditorToolset.AssetToolset"
 APP = "EditorToolset.EditorAppToolset"
@@ -171,6 +172,8 @@ def asset_session(store, instance, task_id, *, timeout=120):
     """Keep one task lock, editor identity and negotiated connection for a batch."""
     profile = store.resolve(instance)
     with store.write_guard(profile, task_id) as identity:
+        require_ue59(profile, identity)
+
         def verify():
             if process_identity(profile["url"], profile["project"]) != identity:
                 raise InstanceError("Editor changed. Inspect the asset before retrying")

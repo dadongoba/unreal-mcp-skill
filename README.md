@@ -2,6 +2,10 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+**v3.22.0** selects [UE 5.8 or 5.9 guidance per editor](references/version-routing.md).
+Check `route` at connection and task start. The new `ue_inspect` operation
+maps 11 common reads against live schemas. Native writes remain explicit.
+
 UE 5.9 users can consult the [capability audit](references/validation/ue59-boundaries.md)
 and [per-tool report](references/validation/ue59-audit-cl61469031.csv). Three MVVM queries
 marked read were observed to dirty fresh Widget Blueprints on CL 61469031.

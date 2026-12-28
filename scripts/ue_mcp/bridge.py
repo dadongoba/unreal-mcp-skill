@@ -8,6 +8,7 @@ from .experience import ExperienceError, Queue, _validate
 from .instances import InstanceError, Store, process_identity
 from . import asset_review, asset_watch, changes, knowledge, runtime
 from .backends import BACKENDS
+from .version_router import OPERATIONS, route
 from .updates import check as check_update
 from .transport import MCPError, is_discovery, TransportError
 
@@ -16,6 +17,7 @@ INSTRUCTIONS = (
     "Read SKILL.md with ue_knowledge_read when its workflow guidance is needed. Follow next_offset for pagination. "
     "Knowledge-only requests need no editor. For live work, resolve the intended instance. Use ue_status when "
     "you need configured instances or runtime status, and ue_capabilities for a new endpoint. "
+    "Follow the per-instance route returned by ue_begin_task. Use ue_inspect for mapped 5.8/5.9 reads. "
     "For non-discovery editor calls, begin a managed task, verify the requested outcome, and finish the task. "
     "Read back uncertain writes before retrying. Public experience contributions require the user's explicit opt-in.")
 
@@ -44,8 +46,12 @@ TOOLS = [
          {"instance": text_rule(80), "project": text_rule(4096), "url": text_rule(2048),
           "engine": text_rule(4096), "backend": {"type": "string", "enum": list(BACKENDS)}},
          ("instance", "project", "url"), False),
-    tool("ue_capabilities", "Inspect live backend schemas for a registered editor. Does not certify tool behavior or UE-version support.",
+    tool("ue_capabilities", "Check editor build, project association, per-instance route and live backend schemas.",
          {"instance": text_rule(80)}, ("instance",)),
+    tool("ue_inspect", "Read a common UE 5.8 or 5.9 operation via the bound editor and live schema. Use a package path for assets or a full object path for Blueprint, widget and Actor targets.",
+         {"instance": text_rule(80), "task_id": text_rule(80),
+          "operation": {"type": "string", "enum": list(OPERATIONS)}, "target": text_rule(2048)},
+         ("instance", "task_id", "operation")),
     tool("ue_setup_project", "Set up an explicitly selected project: detect UE version, find matching stable GitHub plugin, verify SHA256, install/update managed plugin with backups and register an isolated port. Does not stop or launch editors; refuses local changes and active tasks.",
          {"instance": text_rule(80), "project": text_rule(4096), "engine": text_rule(4096),
           "port": {"type": "integer"}, "force": {"type": "boolean"}},
@@ -56,7 +62,7 @@ TOOLS = [
          {"instance": text_rule(80)}, ("instance",), False),
     tool("ue_check_update", "Check the original repository's stable release, or read the shared cache. Never installs or activates updates.",
          {"force": {"type": "boolean"}, "offline": {"type": "boolean"}}),
-    tool("ue_begin_task", "Acquire editor ownership. For UE 5.9, track_changes reports editor changes, checks pending source revisions without importing and marks on explicit finish.",
+    tool("ue_begin_task", "Bind the editor and select version guidance. For UE 5.9, track_changes checks editor changes and pending source revisions without importing and marks on explicit finish.",
          {"instance": text_rule(80), "track_changes": {"type": "boolean"}}, ("instance",), False),
     tool("ue_editor_changes", "Compare native UE undo history and selection across tasks. Report before editing. Mark just before handoff to replace the local baseline. No user attribution.",
          {"instance": text_rule(80), "task_id": text_rule(80),
@@ -103,8 +109,8 @@ TOOLS = [
           "timeout": {"type": "integer"}}, ("instance", "tool"), False),
     tool("ue_finish_task", "Complete a task and release its locks. Optionally retain a generic experience.v1 record; upload only under saved user consent. Omit record when no useful lesson exists.",
          {"task_id": text_rule(80), "record": {"type": "object"}}, ("task_id",), False),
-    tool("ue_knowledge_search", "Search published UE guidance; incoming unreviewed submissions are excluded.",
-         {"query": text_rule(200), "limit": {"type": "integer"}}, ("query",)),
+    tool("ue_knowledge_search", "Search published guidance. Supply this session's task_id for version-specific ranking and filtering.",
+         {"query": text_rule(200), "limit": {"type": "integer"}, "task_id": text_rule(80)}, ("query",)),
     tool("ue_knowledge_read", "Read SKILL.md, a published reference, template or experience schema. Paginated text; paths come from search.",
          {"path": text_rule(400), "offset": {"type": "integer"}, "limit": {"type": "integer"}}),
     tool("ue_experience_status", "Contribution mode and local queue counts; never enables public uploading."),
@@ -121,6 +127,7 @@ class Session:
         self.state_dir = state_dir
         self.owner = str(uuid.uuid4())
         self.tracked = {}
+        self.task_backends = {}
         self.watches = {}
         self.delivered = {}
         self.protocol = None
@@ -138,6 +145,7 @@ class Session:
             raise InstanceError("Task does not belong to this MCP session; begin a task in this session")
 
     def close(self):
+        self.task_backends.clear()
         self.tracked.clear()
         self.delivered.clear()
         for watch in self.watches.values():
@@ -172,10 +180,23 @@ class Session:
             raise RPCError(-32602, str(error)) from error
         if name == "ue_knowledge_read":
             return knowledge.read(**args)
-        if name == "ue_knowledge_search":
+        if name == "ue_knowledge_search" and "task_id" not in args:
             return knowledge.search(**args)
         store = self.store()
         try:
+            if name == "ue_knowledge_search":
+                task_id = args["task_id"]
+                self.owned(store, task_id)
+                row = store.db.execute("SELECT instance FROM tasks WHERE id=?", (task_id,)).fetchone()
+                if not row:
+                    raise InstanceError("No registered task")
+                profile = store.resolve(row["instance"])
+                with store.write_guard(profile, task_id) as identity:
+                    backend = self.task_backends.get(task_id, profile.get("backend", "epic-toolsets"))
+                    selected = route(dict(profile, backend=backend), identity)
+                adapter = selected["adapter"]
+                return dict(knowledge.search(args["query"], args.get("limit", 8), adapter=adapter),
+                            adapter=adapter, status=selected["status"])
             if name == "ue_status":
                 update = check_update(store.root)
                 return {"version": VERSION, "contract_version": 1, "source_commit": update["source_commit"],
@@ -186,6 +207,9 @@ class Session:
                 return check_update(store.root, **args)
             if name == "ue_capabilities":
                 return runtime.capabilities(store, args["instance"])
+            if name == "ue_inspect":
+                self.owned(store, args["task_id"])
+                return runtime.inspect(store, **args)
             if name == "ue_setup_project":
                 from .plugins import setup
                 return setup(store, **args)
@@ -225,11 +249,15 @@ class Session:
             if name == "ue_begin_task":
                 profile = store.resolve(args["instance"])
                 task_id = str(uuid.uuid4())
-                store.begin(profile, task_id, process_identity(profile["url"], profile["project"]))
+                identity = process_identity(profile["url"], profile["project"])
+                store.begin(profile, task_id, identity)
                 try:
+                    selected = runtime.task_route(profile, identity)
+                    self.task_backends[task_id] = selected["backend"]
                     with store.db:
                         store.db.execute("INSERT INTO bridge_tasks VALUES(?,?)", (task_id, self.owner))
-                    result = {"task_id": task_id, "instance": profile["name"], "lease_seconds": 900}
+                    result = {"task_id": task_id, "instance": profile["name"], "lease_seconds": 900,
+                              "route": selected}
                     if args.get("track_changes"):
                         result["changes"] = self.handoff(store, profile["name"], task_id, "report")
                         if result["changes"]["status"] not in ("unavailable", "play_active"):
@@ -251,6 +279,7 @@ class Session:
                                                            sources["events"][-1]["id"], keep)
                     return result
                 except BaseException:
+                    self.task_backends.pop(task_id, None)
                     store.end(task_id)
                     raise
             if name == "ue_editor_changes":
@@ -283,6 +312,7 @@ class Session:
             if name == "ue_finish_task":
                 task_id = args["task_id"]
                 self.owned(store, task_id)
+                self.task_backends.pop(task_id, None)
                 tracked = self.tracked.pop(task_id, None)
                 delivered = self.delivered.pop(task_id, None)
                 try:

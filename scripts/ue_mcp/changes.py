@@ -7,6 +7,7 @@ from .backends import discover
 from .instances import InstanceError, process_identity
 from .native import unpack
 from .transport import Client
+from .version_router import require_ue59
 
 HISTORY = "EditorToolset.UndoHistoryToolset"
 APP = "EditorToolset.EditorAppToolset"
@@ -126,6 +127,7 @@ def editor_changes(store, instance, task_id, action):
         raise ValueError("Expected mark or report")
     profile = store.resolve(instance)
     with store.write_guard(profile, task_id) as identity:
+        require_ue59(profile, identity)
         store.db.execute("CREATE TABLE IF NOT EXISTS editor_marks("
                          "instance TEXT PRIMARY KEY, generation TEXT, snapshot TEXT)")
         generation = digest(identity)

@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文**
 
+**v3.22.0 支持同一份 Skill 按实例切换 UE 5.8 和 5.9。** 连接检查和任务绑定会返回 `route`，包括版本来源、构建号、适配规则和建议文档。新工具 `ue_inspect` 对 11 项常用查询自动选择接口，写入仍使用当前编辑器确认过的原生参数。详见[自动版本识别与使用示例](references/version-routing.md)。
+
 > 一个面向不同 AI 客户端的 **标准 Agent Skill 与 MCP 运行时**，采用三层接入模型：知识层、活编辑器 MCP 层、原生批处理 CLI 层。真机验证版本为 UE 5.8.3/5.8.4 与 UE 5.9.0；UE 5.7 目前只有适配器的协议测试覆盖，在真机采集完成前其能力结论全部保持 `[UNV]`。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

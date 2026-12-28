@@ -51,7 +51,7 @@ def read(path="SKILL.md", offset=0, limit=12000, root=ROOT):
             "instruction": "Respect each fact's confidence and engine/language applicability."}
 
 
-def search(query, limit=8, root=ROOT):
+def search(query, limit=8, root=ROOT, *, adapter=None):
     if not query.strip() or len(query) > 200 or not 1 <= limit <= 20:
         raise ValueError("Supply a 1-200 character query and limit 1-20")
     normalized = query.casefold().strip()
@@ -65,6 +65,11 @@ def search(query, limit=8, root=ROOT):
     hits = []
     for name, path in documents(root).items():
         if name in ARCHIVAL_PATHS:
+            continue
+        if adapter == "ue58" and Path(name).name.startswith(("ue59", "ue57")):
+            continue
+        if adapter == "ue59" and (Path(name).name.startswith(("ue58", "ue57"))
+                                  or name in {"references/tool_schemas.md", "references/dsl_syntax.md"}):
             continue
         content = path.read_text(encoding="utf-8-sig")
         if name == UE59_AUDIT:
@@ -88,6 +93,10 @@ def search(query, limit=8, root=ROOT):
                 best_score, best_offset = score, offset
         score = name_score + best_score
         if score:
+            if (adapter == "ue59" and Path(name).name.startswith("ue59")
+                    or adapter == "ue58" and name in {"references/tool_schemas.md", "references/dsl_syntax.md",
+                                                     "references/capabilities/blueprint.md"}):
+                score += 8
             hits.append({"path": name, "score": score, "offset": best_offset,
                          "excerpt": content[best_offset:best_offset + 1000]})
     return {"matches": sorted(hits, key=lambda h: (-h["score"], h["path"]))[:limit],
