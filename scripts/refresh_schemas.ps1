@@ -9,7 +9,8 @@
   Run this after ANY edit to capability docs or tool_schemas.md - catches the dual-source
   drift flagged by pilot QA 2026-08-29 ("domain docs duplicate schema rows").
 
-  -Live (UE must be running on $McpUrl): additionally pulls describe_toolset from the live
+  -Live -PythonExe <python.exe> uses the strict cross-version checker including UE 5.9.
+  Legacy -Live without Python additionally pulls describe_toolset from the live
   server and diffs live params vs tool_schemas.md. Diff is toolset-aware (keyed
   "<toolset>::<tool>") because bare tool names collide across toolsets, and it brace-matches
   the schema so nested option objects are not truncated. [VERIFIED 2026-09-24 UE5.8.3-EN]
@@ -34,11 +35,23 @@ param(
         "editor_toolset.toolsets.static_mesh.StaticMeshTools",
         "PhysicsToolsets.PhysicsAssetToolset",
         "editor_toolset.toolsets.material.MaterialTools"
-    )
+    ),
+    [string]$PythonExe
 )
 
 $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+if ($PythonExe) {
+    $checkerArgs = @('-X', 'utf8', '-B', (Join-Path $scriptDir 'refresh_schemas.py'), '--strict')
+    if ($Live) {
+        $checkerArgs += @('--live', '--url', $McpUrl)
+        if ($PSBoundParameters.ContainsKey('Toolsets')) {
+            foreach ($toolset in $Toolsets) { $checkerArgs += @('--toolset', $toolset) }
+        }
+    }
+    & $PythonExe @checkerArgs
+    exit $LASTEXITCODE
+}
 $skillDir = Split-Path -Parent $scriptDir
 $schemasPath = Join-Path $skillDir "references\tool_schemas.md"
 $capsDir = Join-Path $skillDir "references\capabilities"

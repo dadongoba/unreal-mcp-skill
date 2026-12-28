@@ -1,9 +1,13 @@
 # Capability Boundaries — UE 5.8.3 MCP (three-axis map)
 
+> **UE 5.9.0 CL 61469031** — consult the [current capability audit](validation/ue59-boundaries.md)
+> and [per-tool inventory](validation/ue59-audit-cl61469031.csv) first. Sections 6.3–6.7
+> contain earlier build evidence. Three MVVM queries labelled read can dirty Widget Blueprints.
+
 > ⚠ **VERSION SCOPE:** Everything in §0–§5 and §6.1 is the **UE 5.8.3/5.8.4** map. On **UE 5.9**
 > several `[ABS]`/`[V]` verdicts are **obsolete** — console commands, file I/O, source control,
 > profiler, MetaSound, Media and gameplay-ability authoring now have toolsets, and the namespace was
-> fully renamed. **Read §6.3 + §6.4 before making any claim on 5.9.** Per-major baseline:
+> fully renamed. Check the exact build before applying historical results. Per-major baseline:
 > `ue583_baseline.json` (5.8) / `ue59_baseline.json` (5.9) / `ue57_baseline.json` (5.7,
 > placeholder — every 5.7 claim is `[UNV]`). See §6.4's versioned-retest rule and §8's
 > version-isolation policy before touching a second engine version.

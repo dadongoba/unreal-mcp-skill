@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 
+from ue_mcp.backends import inventory, properties
 from ue_mcp.transport import Client, MCPError
 
 NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*$")
@@ -30,8 +31,23 @@ def parse_toolsets(raw):
     return sorted(set(toolsets)), sorted(set(others))
 
 
-def describe_tools(client, toolset):
-    result = client.call("describe_toolset", {"toolset_name": toolset})
+def description_method(client):
+    for tool in inventory(client):
+        if tool["name"] == "describe_toolsets":
+            fields = properties(tool["inputSchema"])
+            if {"toolset_names", "include_schemas"}.issubset(fields):
+                return "describe_toolsets"
+    return "describe_toolset"
+
+
+def describe_tools(client, toolset, method="describe_toolset", *, definitions=False):
+    if method == "describe_toolsets":
+        result = client.request("tools/call", {
+            "name": method,
+            "arguments": {"toolset_names": [toolset], "include_schemas": True},
+        })
+    else:
+        result = client.call(method, {"toolset_name": toolset})
     payloads = [result.get("structuredContent"), result]
     for item in result.get("content", []):
         if item.get("type") != "text":
@@ -45,6 +61,16 @@ def describe_tools(client, toolset):
                 continue
 
     for payload in payloads:
+        if method == "describe_toolsets":
+            if not isinstance(payload, dict) or "toolsets" not in payload:
+                continue
+            errors = payload.get("errors", {})
+            if isinstance(errors, dict) and toolset in errors:
+                raise ValueError(f"{toolset}: {errors[toolset]}")
+            groups = payload["toolsets"]
+            if not isinstance(groups, dict) or toolset not in groups:
+                raise ValueError(f"Missing requested toolset {toolset}")
+            payload = groups[toolset]
         if isinstance(payload, dict) and "toolset" in payload and isinstance(payload["toolset"], dict):
             payload = payload["toolset"]
         descriptions = payload.get("tools") if isinstance(payload, dict) else payload
@@ -64,7 +90,7 @@ def describe_tools(client, toolset):
             full_name = name if name.startswith(toolset + ".") else toolset + "." + name
             if full_name in tools:
                 raise ValueError(f"Duplicate tool {full_name}")
-            tools[full_name] = props
+            tools[full_name] = tool if definitions else props
         return tools
     raise ValueError(f"No structured tools parsed for {toolset}")
 
@@ -82,13 +108,14 @@ def list_toolsets(client):
 def snapshot(url, identity_check=None, engine=None):
     with Client(url, timeout=180) as client:
         toolsets, others = list_toolsets(client)
-        inventory = {ts: sorted(describe_tools(client, ts)) for ts in toolsets}
+        method = description_method(client)
+        inventory = {ts: sorted(describe_tools(client, ts, method)) for ts in toolsets}
         if identity_check:
             identity_check()
     short_names = {name.removeprefix(ts + ".") for ts, names in inventory.items() for name in names}
     return {
         "verified": date.today().isoformat(),
-        "capture_method": "Epic list_toolsets + describe_toolset (structured schema)",
+        "capture_method": f"Epic list_toolsets + {method} (structured schema)",
         "backend": "epic-toolsets",
         "identity_verified": identity_check is not None,
         "engine": engine or {"version": None, "changelist": None},

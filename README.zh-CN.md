@@ -8,6 +8,20 @@
 
 ## 这是什么
 
+UE 5.9 使用前可查阅[能力边界与实测记录](references/validation/ue59-boundaries.md)和[逐工具核验表](references/validation/ue59-audit-cl61469031.csv)。已核对 2,357 个接口的声明。部分标为只读的 MVVM 查询会使控件蓝图出现未保存改动，详见实测记录。
+
+已保存的 IK Rig 可在停止 PIE 后用 `ue_ik_check` 只读检查目标误差、锚点漂移和参考姿势的重复性。以下示例使用临时测试资产，实际使用时换成当前任务、资产、目标和骨名。坐标单位为厘米，采用组件空间。详见 [IK 求解和 Niagara 实例隔离实测](references/validation/ue59-ik-niagara.md)。
+
+```sh
+python scripts/ue59_ik_check.py --instance main --task-id TASK --package /Game/BoundaryProbe14/IK_Boundary --goal HandGoal_L --target-cm 43.45479 12.96047 114.33408 --anchor root --anchor hand_r
+```
+
+已进入 PIE 时，可用 [ue_niagara_pie](references/validation/ue59-niagara-pie.md) 读取运行时 NiagaraActor 的浮点参数、组件路径和激活状态。它会执行固定的编辑器 Python 查询。小型特效可追加 `--sample-positions` 采样一帧粒子位置数量。
+
+```sh
+python scripts/ue59_niagara_pie.py --instance main --task-id TASK --package /Game/BoundaryProbe14/NS_Boundary --variable "User.Spawn Rate"
+```
+
 一个可移植的知识包与 Python 运行时，通过 Epic 的 **ModelContextProtocol** 工具集操作 UE（实际工具集取决于引擎版本和启用的插件）。不同客户端可以使用 MCP、原生 Skills 或命令行接入：
 
 - **蓝图 DSL 工作流** —— 创建蓝图、变量、函数、跨蓝图调用、编译、PIE 验证；一套类 Scheme 的 DSL（`write_graph_dsl`），含 27 条实战验证过的语法法则
@@ -57,6 +71,57 @@
    python scripts/ue_connect.py wait --instance main
    ~~~
    多个编辑器使用[多实例连接](references/multi-instance.md)。受管写操作必须先绑定任务；旧版直接写调用需要迁移。
+
+## UE 5.9 人机协作与源文件监听
+
+开启 `ue_asset_watch` 后，指定文件的新建、内容变化和删除会记录在本机。使用
+`ue_begin_task` 并设置 `track_changes=true`，即可同时读取编辑器操作、文件变化和
+`asset_review` 资产检查结果。连续导出会合并检查。PIE 期间暂缓的检查会留到下一次协作任务。
+监听默认持续 15 分钟，关闭所属 MCP 会话也会停止。监听不会自动导入或保存资产。
+
+命令行示例（从 Skill 目录运行，按项目替换路径）
+
+```text
+python scripts/ue_asset_watch.py --instance main run --file SourceArt/T_Wall.png /Game/Art/T_Wall --seconds 900
+python scripts/ue_asset_watch.py --instance main report
+python scripts/ue_asset_review.py --instance main --task-id TASK
+```
+
+第一条命令持续运行并输出事件，第二条可在另一终端查询。第三条在已绑定的任务中批量核对来源和导入版本，请将 `TASK` 换成当前任务 ID。也可以重复传入 `--file 源文件 /Game/资产路径` 检查指定资产。详见[监听与交接](references/asset-watch.md)、[编辑器操作记录](references/editor-changes.md)和[导入检查](references/asset-refresh.md)。
+
+## UE 5.9 资产影响检查
+
+批量检查时，源文件有变化的资产会附带直接引用它的资产包总数和最多 5 个示例。修改共享纹理前，可以在已绑定的任务中调用 `ue_asset_impact`，或者运行下列命令。
+
+```text
+python scripts/ue_asset_impact.py --instance main --task-id TASK --package /Game/Art/T_Wall --depth 2 --limit 24
+```
+
+`direct_dependencies` 列出目标依赖的资源，`affected` 列出引用目标的资产及其最短路径。默认查询资产注册表，遇到标准 `__ExternalActors__` 包时会额外核对已保存的关卡描述，无需打开地图。
+
+只想知道哪些对象直接使用了资产，可设 `--depth 1`。外部 Actor 匹配成功后，查看 `affected[].saved_actor` 中的地图、对象路径、标签、GUID 和类路径。同名对象可能来自不同关卡。
+
+遇到 `external_actor_referencers_unavailable` 或 `external_actor_registry_unavailable`，可使用 MCP 参数 `external_registry=true`，或在命令行添加 `--external-registry`。例如，追查天空球网格的两级引用可运行
+
+```sh
+python scripts/ue_asset_impact.py --instance main --task-id TASK --package /Engine/EngineSky/SM_SkySphere --depth 2 --external-registry
+```
+
+该选项默认关闭。开启后，仅对已核实且普通资产接口无法识别的外部 Actor 包，使用 UE 编辑器 Python 运行固定的只读查询。结果以 `registry_source` 标明来源。Python 工具不可用、注册表仍在加载或未返回有效数据时，结果保留为 `partial`。续查时请保持此选项一致。
+
+要检查未保存的场景修改，可在上面的命令后追加 `--scene selection` 检查选中的 Actor，或用 `--scene loaded --actor-limit 24` 优先检查选中对象，再检查其他已加载对象。MCP 对应参数为 `scene` 和 `actor_limit`。
+
+大场景可以用 `scene_pages` 一次汇总 1–8 批，默认 1 批。例如，下列命令最多检查 192 个已加载的 Actor。
+
+```sh
+python scripts/ue_asset_impact.py --instance main --task-id TASK --package /Game/Art/T_Wall --scene loaded --actor-limit 64 --scene-pages 3
+```
+
+- `scene.pages` 列出每批进度。每个命中的 Actor 只计一次，按本次返回的证据分为直接引用 `direct_actors` 和仅间接关联 `indirect_only_actors`。
+- 如果 `scene.next_cursor` 有值，保存本次命中与错误，把它原样作为 `scene_cursor` 传入同一任务的下一次查询，命令行使用 `--scene-cursor TOKEN`。中间结果为 `partial`，命令行退出码为 3。最后核对 `scene.inspected_total`、`scene.total` 和 `scene.status`。
+- 遇到 `stale_cursor`、`scene_changed`、`registry_changed` 或 `level_changed` 时，等编辑结束，丢弃旧结果并从头检查。没有记录到撤销历史的改动可能无法识别。
+
+`scene.matches` 中的 `direct` 表示对象类或组件等属性直接指向目标包，`via_registry` 表示经注册表推导的间接关系。请分别核对 `registry_status`、`scene.status` 和已检查数量。出现 `partial` 时查看截断标记和错误。未加载的场景、动态引用和部分继承属性可能遗漏。详见[实时引用检查](references/project-development.md#live-asset-impact)。
 
 ## 自动选择与更新上游插件
 

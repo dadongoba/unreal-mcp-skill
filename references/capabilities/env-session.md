@@ -17,7 +17,7 @@
 |---|---|
 | The host cannot see the managed bridge | Check the host's MCP configuration and reconnect after a configuration change. Run the shared CLI's `doctor` command to check the installed runtime. |
 | The bridge responds but the intended editor is unreachable | Run `python scripts/ue_connect.py check --instance <ID>`. Check the registered project, listener identity and that project's startup log. Use `wait --instance <ID>` while logs show startup or shader compilation advancing. |
-| The editor is reachable but an expected toolset is missing | Check `ue_capabilities` for the selected instance. With Epic tool search, use `list_toolsets` and `describe_toolset` and check the relevant plugin and namespace for that build. Epic's documented `ModelContextProtocol.RefreshTools` can refresh a live registry after its plugin is loaded. A plugin that requires a restart still needs one. |
+| The editor is reachable but an expected toolset is missing | Check `ue_capabilities` for the selected instance. Use `list_toolsets` and the advertised [UE 5.9 plural discovery](../ue59-schemas.md) or legacy `describe_toolset`. Check the plugin and namespace for that build. Epic's `ModelContextProtocol.RefreshTools` can refresh a live registry after its plugin is loaded. A plugin that requires a restart still needs one. |
 | Schema discovery succeeds but an operation fails | Inspect the tool's result, project logs, compile activity and PIE state. Confirm recovery with a suitable read-only Unreal call through the selected instance's task. For timed-out writes, inspect state before deciding whether to retry. |
 
 For hosts connected directly through Epic's optional native proxy, its status

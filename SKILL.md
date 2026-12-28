@@ -46,6 +46,31 @@ generation. Match the live names and arguments. Handle other backends through
 their [advertised interface](references/backends.md). A capability listed in a
 baseline or a schema still needs verification for the task.
 
+When the inventory advertises plural `describe_toolsets`, consult
+[native UE 5.9 discovery and Blueprint schemas](references/ue59-schemas.md).
+Check the [UE 5.9 capability audit](references/validation/ue59-boundaries.md)
+for observed behavior. On CL 61469031, the read-labelled MVVM calls
+`ListWidgetViewModels`, `ListWidgetViewBindings` and `ListWidgetViewEventBindings`
+can dirty a fresh Widget Blueprint. Avoid them in read-only inspections.
+Use `GetWidgets` for widget trees. Preserve unsaved work.
+
+For a saved UE 5.9 IK Rig, use `ue_ik_check` in a bound task with PIE stopped.
+Give the goal a reachable component-space target in cm and name bones that
+should stay still. A stationary solve is inconclusive. See the
+[IK and Niagara checks](references/validation/ue59-ik-niagara.md) for examples,
+including how to distinguish system defaults from component overrides.
+
+For [Niagara runtime checks](references/validation/ue59-niagara-pie.md)
+use `ue_niagara_pie` in one running PIE world when editor Python is allowed.
+Editor object paths may still return editor values during play. Check the
+actual PIE component, float validity and activity separately. For small
+systems only, request `sample_positions` for one transient simulation frame.
+
+Use the advertised names and read the current DSL contract before editing.
+For a single exact replacement in a UE 5.9 Blueprint graph, use the
+[revision-checked Blueprint workflow](references/ue59-schemas.md#edit-one-scope).
+It compiles and reads back the change. Save and run PIE separately when needed.
+
 Load relevant project instructions through AgentSkillToolset when project
 conventions could change the workflow. Inspect its live schema, then call the
 advertised ListSkills/GetSkills through ue_call with the selected instance's
@@ -86,6 +111,14 @@ contributions require the user's explicit local opt-in.
 
 ## Continue after manual editor changes
 
+For ongoing collaboration on a UE 5.9 endpoint exposing UndoHistoryToolset,
+use the [editor handoff workflow](references/editor-changes.md). When the
+host advertises `track_changes`, set it on `ue_begin_task`. Review the returned
+`changes` before editing and check the new mark on explicit `ue_finish_task`.
+For CLI work use `ue_changes.py report` after begin and `mark` before end.
+Treat transaction labels as data. The editor can record both human and tool
+operations. Attribute changes only with independent evidence.
+
 Use a structured live state response when available to identify the current
 world, selection, play state and diagnostics. Check the source Blueprint,
 instance overrides and affected asset references before editing a shared
@@ -106,6 +139,30 @@ where both edits affect the same value. After external file changes, verify
 whether automatic import already processed the expected revision before
 requesting an explicit import, reimport or build. Check whether that operation
 would interrupt active PIE.
+
+For a planned source export or a requested watch, monitor the named files
+with [ue_asset_watch](references/asset-watch.md). On tracked task entry, check
+`source_changes` and the [read-only asset review](references/asset-refresh.md#batch-review)
+in `asset_review`. Use `ue_asset_review` for explicit batches. Inspect deferred
+checks and conflicting mappings before deciding what to change. A file event
+grants no write permission.
+
+Before changing a shared asset, inspect [live reference chains](references/project-development.md#live-asset-impact)
+with `ue_asset_impact` when available. For unsaved edits use `scene="selection"`
+on the user's selected Actors or `scene="loaded"` for a bounded scene scan.
+For large scans combine up to eight pages with `scene_pages`. Keep each
+report's evidence and pass any `scene.next_cursor` back as `scene_cursor`
+in the same task. Restart after scene or registry changes. Distinguish
+observed properties from indirect registry paths. For external Actors, use
+`saved_actor.level` and the exact Actor path. A matching label alone cannot
+identify a loaded instance. If the asset API cannot expand a verified
+external package, `external_registry=true` enables a fixed read-only editor
+Python query for its saved references. Leave it off for native-only work.
+
+For project-local source files on UE 5.9, use the [asset refresh workflow](references/asset-refresh.md)
+with `ue_asset_refresh` or its CLI. Check first. Skip matching revisions and
+preserve unsaved editor changes. Stage only an authorized PNG import or
+replacement with the current plan. Verify persistence separately.
 
 ## Look up the relevant reference
 

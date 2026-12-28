@@ -2,6 +2,18 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+UE 5.9 users can consult the [capability audit](references/validation/ue59-boundaries.md)
+and [per-tool report](references/validation/ue59-audit-cl61469031.csv). Three MVVM queries
+marked read were observed to dirty fresh Widget Blueprints on CL 61469031.
+
+Use `ue_ik_check` to measure a single goal against a reference pose with PIE
+stopped. See [IK and Niagara verification](references/validation/ue59-ik-niagara.md)
+for the CLI, numerical results and limits of the headless tests.
+
+In a running UE 5.9 session, [ue_niagara_pie](references/validation/ue59-niagara-pie.md)
+uses a fixed editor Python query to inspect NiagaraActor floats and activity.
+One-frame position sampling is optional and intended for small effects.
+
 > A **client-neutral Agent Skill and MCP runtime** for Unreal Engine, with a three-layer access model: knowledge, live-editor MCP, and native batch CLI. Real-editor validation: UE 5.8.3/5.8.4 and UE 5.9.0; UE 5.7 has adapter protocol coverage only (capability claims stay `[UNV]` until a real 5.7 capture).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)

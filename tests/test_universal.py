@@ -71,6 +71,15 @@ class BridgeTests(unittest.TestCase):
         task = self.begin()
         other = initialized(self.root)
         for name, args in (("ue_finish_task", {"task_id": task}),
+                           ("ue_editor_changes", {"task_id": task, "instance": "test", "action": "mark"}),
+                           ("ue_asset_review", {"task_id": task, "instance": "test"}),
+                           ("ue_niagara_pie", {"task_id": task, "instance": "test", "package": "/Game/NS",
+                                               "variable": "User.Rate"}),
+                           ("ue_ik_check", {"task_id": task, "instance": "test", "package": "/Game/IK",
+                                            "goal": "Hand", "target_cm": [10, 20.5, 30]}),
+                           ("ue_asset_impact", {"task_id": task, "instance": "test", "package": "/Game/T"}),
+                           ("ue_asset_refresh", {"task_id": task, "instance": "test",
+                                                 "package": "/Game/T", "source": "T.png"}),
                            ("ue_call", {"task_id": task, "instance": "test", "tool": "mutate"})):
             with self.assertRaises(InstanceError):
                 other.invoke(name, args)

@@ -2,6 +2,11 @@
 > toolsets: NiagaraToolsets.System / Component / Blueprint / Assets | status: DEEP-VERIFIED (authoring loop) | 2026-08-29 UE5.8-EN
 > Routing: any task about particle effects, VFX, emitters, modules, renderers, Niagara systems.
 
+UE 5.9 follow-up: [system defaults and overrides](../validation/ue59-ik-niagara.md)
+and [runtime values and simulation frames](../validation/ue59-niagara-pie.md).
+Resolve components in the PIE world. The editor reference may still resolve
+while playing, with different values. NullRHI left the tested emitters inactive.
+
 ## 1. Boundaries
 - CAN: create systems from engine templates, add emitters (from engine emitter templates), add modules (from NiagaraScript assets), add renderers, read full topology (emitter/script/module/input schemas), user variables, compile state, stack issues + auto-fix, component instances on actors, dynamic input chains.
 - CANNOT: author new module SCRIPTS from scratch (only reference existing assets), GPU-sim specifics untested, mesh renderers untested.

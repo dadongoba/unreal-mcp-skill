@@ -21,9 +21,9 @@ class ExperienceError(ValueError):
 
 
 def _validate(value, rule, path="record"):
-    kinds = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool}
+    kinds = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "boolean": bool}
     kind = rule.get("type")
-    if kind and (not isinstance(value, kinds[kind]) or kind == "integer" and isinstance(value, bool)):
+    if kind and (not isinstance(value, kinds[kind]) or kind in ("integer", "number") and isinstance(value, bool)):
         raise ExperienceError(path + ": invalid type")
     if "enum" in rule and value not in rule["enum"]:
         raise ExperienceError(path + ": value is not allowed")

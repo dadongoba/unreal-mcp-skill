@@ -20,6 +20,22 @@ from ue_mcp.updates import local
 
 
 class SchemaChecks(unittest.TestCase):
+    def test_native_reference_matches_verified_inventory(self):
+        refs = Path(refresh_schemas.skill_dir()) / "references"
+        inventory = json.loads((refs / "validation/ue59-cl61469031.json").read_text(encoding="utf-8"))
+        tools = {tool for names in inventory["toolsets"].values() for tool in names}
+        self.assertTrue(inventory["identity_verified"])
+        self.assertEqual(inventory["tool_count"], len(tools))
+        self.assertEqual(inventory["toolset_count"], len(inventory["toolsets"]))
+        self.assertEqual(inventory["unique_tool_name_count"], len({n.rsplit(".", 1)[1] for n in tools}))
+        documented = refresh_schemas.parse_tool_schemas(refs / "ue59-schemas.md")
+        self.assertGreaterEqual(len(documented), 81)
+        self.assertFalse(set(documented) - tools)
+
+    def test_nested_options_are_one_top_level_parameter(self):
+        cell = "options:{bSimulate:bool, playMode:str, nested:{x:int, y:int}}, timeout"
+        self.assertEqual(refresh_schemas.parse_param_cell(cell), ["options", "timeout"])
+
     def test_strict_cli_fails_on_drift_and_missing_coverage(self):
         documented = {"A": ["parameter"]}
         for capabilities in ({"A": ["different"]}, {}):
@@ -43,6 +59,7 @@ class SchemaChecks(unittest.TestCase):
 
         with patch.object(snapshot_toolsets, "Client") as client:
             client.return_value.__enter__.return_value.call.side_effect = call
+            client.return_value.__enter__.return_value.request.return_value = {"tools": []}
             result = snapshot_toolsets.snapshot("unused")
         self.assertEqual(result["tool_count"], 2)
         self.assertEqual(result["unique_tool_name_count"], 1)
@@ -50,13 +67,51 @@ class SchemaChecks(unittest.TestCase):
         old = {"toolsets": {scope: ["Rebuild"] for scope in result["toolsets"]}}
         self.assertEqual(snapshot_toolsets.diff(old, result), "no differences")
 
+    def test_plural_toolset_descriptions_require_scoped_schemas(self):
+        client = Mock()
+        scope = "EditorToolset.EditorAppToolset"
+        client.request.return_value = {"tools": [{"name": "describe_toolsets", "inputSchema": {
+            "properties": {"toolset_names": {}, "include_schemas": {}}}}]}
+        method = snapshot_toolsets.description_method(client)
+        definition = {"name": "StartPIE", "inputSchema": {"properties": {}}}
+        payload = {"toolsets": {scope: {"tools": [definition]}}, "errors": {}}
+        client.request.return_value = {"content": [{"type": "text", "text": json.dumps(payload)}]}
+        self.assertEqual(snapshot_toolsets.describe_tools(client, scope, method), {scope + ".StartPIE": {}})
+        client.request.assert_called_with("tools/call", {"name": "describe_toolsets",
+            "arguments": {"toolset_names": [scope], "include_schemas": True}})
+        client.request.return_value = {"structuredContent": {"toolsets": {}, "errors": {scope: "missing"}}}
+        with self.assertRaisesRegex(ValueError, "missing"):
+            snapshot_toolsets.describe_tools(client, scope, method)
+        client.request.return_value = {"structuredContent": {"tools": [definition]}}
+        with self.assertRaisesRegex(ValueError, "No structured tools"):
+            snapshot_toolsets.describe_tools(client, scope, method)
+
+    def test_native_check_without_blueprint_plugin_detects_missing_scoped_tool(self):
+        scope = "EditorToolset.EditorAppToolset"
+        tools = {scope + "." + name: {} for name in
+                 ("GetSelectedActors", "GetSelectedAssets", "IsPIERunning", "StopPIE")}
+        tools[scope + ".ExitEditor"] = {"bDiscardUnsavedChanges": {}}
+        tools[scope + ".SelectActors"] = {"actors": {}, "bSelectSelectionParents": {}}
+        tools[scope + ".StartPIE"] = {"options": {}}
+        with (patch.object(snapshot_toolsets, "Client"),
+              patch.object(snapshot_toolsets, "description_method", return_value="describe_toolsets"),
+              patch.object(snapshot_toolsets, "list_toolsets", return_value=([scope], [])),
+              patch.object(snapshot_toolsets, "describe_tools", return_value=tools),
+              contextlib.redirect_stdout(io.StringIO()) as output):
+            self.assertFalse(refresh_schemas.live_check({}, "unused"))
+            self.assertIn("7 compared, 0 DRIFT, 0 WARN", output.getvalue())
+            del tools[scope + ".StartPIE"]
+            self.assertTrue(refresh_schemas.live_check({}, "unused"))
+            self.assertIn(scope + ".StartPIE: missing", output.getvalue())
+
     def test_live_check_reports_empty_toolset_even_with_other_successful_results(self):
-        def describe(client, name):
+        def describe(client, name, method):
             if name == "Beta.Group":
                 raise ValueError("No structured tools parsed")
             return {"Alpha.Group.Rebuild": {"asset": {}}}
 
         with (patch.object(snapshot_toolsets, "Client"),
+              patch.object(snapshot_toolsets, "inventory", return_value=[]),
               patch.object(snapshot_toolsets, "list_toolsets", return_value=(["Alpha.Group", "Beta.Group"], [])),
               patch.object(snapshot_toolsets, "describe_tools", side_effect=describe),
               contextlib.redirect_stdout(io.StringIO())):

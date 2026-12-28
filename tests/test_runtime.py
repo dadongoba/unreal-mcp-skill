@@ -1,6 +1,7 @@
 import base64
 import copy
 import json
+from http.client import BadStatusLine
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import sys
@@ -108,6 +109,16 @@ class MCPServer:
 
 
 class TransportTests(unittest.TestCase):
+    def test_editor_shutdown_bad_status_does_not_mask_result_or_retry(self):
+        client = Client()
+        client.sid, client.protocol = "probe", "2024-11-05"
+        with mock.patch.object(client.opener, "open", side_effect=BadStatusLine("Unknown 0")) as send:
+            with self.assertRaisesRegex(TransportError, "BadStatusLine"):
+                client.call("ExitEditor")
+            client.close()
+            self.assertEqual([call.args[0].get_method() for call in send.call_args_list], ["POST", "DELETE"])
+            self.assertIsNone(client.sid)
+
     def test_tool_error_keeps_bounded_original_diagnostic(self):
         value = {"isError": True, "content": [{"type": "text", "text": "Unknown toolset: Example"}]}
         with self.assertRaises(ToolError) as captured:

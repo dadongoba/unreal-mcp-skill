@@ -73,6 +73,19 @@ class NativeServer:
 
 
 class BackendTests(unittest.TestCase):
+    def test_epic_native_search_uses_only_advertised_unscoped_methods(self):
+        search = definition("describe_toolsets", {"toolset_names": {}, "include_schemas": {}})
+        args = {"toolset_names": ["A.B"], "include_schemas": True}
+        with NativeServer([EPIC, search]) as server, Client(server.url) as client:
+            dispatch(client, "auto", "describe_toolsets", args)
+            self.assertEqual(server.calls, [{"name": "describe_toolsets", "arguments": args}])
+            with self.assertRaises(ToolError):
+                dispatch(client, "auto", "describe_tools", {})
+            self.assertEqual(len(server.calls), 1)
+            dispatch(client, "auto", "describe_toolsets", {}, "Custom.Group")
+            self.assertEqual(server.calls[-1]["name"], "call_tool")
+            self.assertEqual(server.calls[-1]["arguments"]["toolset_name"], "Custom.Group")
+
     def test_auto_detection_requires_a_unique_live_schema(self):
         self.assertEqual(select([EPIC], "auto"), "epic-toolsets")
         self.assertEqual(select([AVATAR], "auto"), "avatar-unreal")
@@ -148,10 +161,11 @@ class BackendTests(unittest.TestCase):
             session = initialized(root)
             try:
                 store.register("a", project)
-                with self.assertRaises(InstanceError):
-                    session.invoke("ue_call", {"instance": "a", "tool": "list_toolsets", "toolset": "Custom.Mutating"})
-                with self.assertRaises(InstanceError):
-                    runtime.call(store, "list_toolsets", instance="a", toolset="Custom.Mutating")
+                for name in ("list_toolsets", "describe_toolsets", "describe_tools"):
+                    with self.assertRaises(InstanceError):
+                        session.invoke("ue_call", {"instance": "a", "tool": name, "toolset": "Custom.Mutating"})
+                    with self.assertRaises(InstanceError):
+                        runtime.call(store, name, instance="a", toolset="Custom.Mutating")
             finally:
                 session.close()
                 store.close()

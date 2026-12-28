@@ -6,7 +6,7 @@ import uuid
 from . import VERSION
 from .experience import ExperienceError, Queue, _validate
 from .instances import InstanceError, Store, process_identity
-from . import knowledge, runtime
+from . import asset_review, asset_watch, changes, knowledge, runtime
 from .backends import BACKENDS
 from .updates import check as check_update
 from .transport import MCPError, is_discovery, TransportError
@@ -32,6 +32,12 @@ def tool(name, description, properties=None, required=(), readonly=True):
                             "openWorldHint": True}}
 
 
+SOURCE_FILES = {"type": "array", "minItems": 1, "maxItems": 16,
+                "items": {"type": "object", "additionalProperties": False,
+                          "properties": {"source": text_rule(1024), "package": text_rule(512)},
+                          "required": ["source", "package"]}}
+
+
 TOOLS = [
     tool("ue_status", "Runtime version, registered instances and contribution mode; no UE mutation."),
     tool("ue_register_instance", "Register an explicitly chosen local UE project and MCP port. Does not launch UE.",
@@ -50,8 +56,47 @@ TOOLS = [
          {"instance": text_rule(80)}, ("instance",), False),
     tool("ue_check_update", "Check the original repository's stable release, or read the shared cache. Never installs or activates updates.",
          {"force": {"type": "boolean"}, "offline": {"type": "boolean"}}),
-    tool("ue_begin_task", "Verify the editor process and acquire exclusive instance/project ownership. Returns a new task_id.",
-         {"instance": text_rule(80)}, ("instance",), False),
+    tool("ue_begin_task", "Acquire editor ownership. For UE 5.9, track_changes reports editor changes, checks pending source revisions without importing and marks on explicit finish.",
+         {"instance": text_rule(80), "track_changes": {"type": "boolean"}}, ("instance",), False),
+    tool("ue_editor_changes", "Compare native UE undo history and selection across tasks. Report before editing. Mark just before handoff to replace the local baseline. No user attribution.",
+         {"instance": text_rule(80), "task_id": text_rule(80),
+          "action": {"type": "string", "enum": ["mark", "report"]}},
+         ("instance", "task_id", "action"), False),
+    tool("ue_asset_watch", "Start, report or stop a bounded file watch. Reports stable source changes without importing. Only the starting session can stop its watch.",
+         {"instance": text_rule(80), "action": {"type": "string", "enum": ["start", "report", "stop"]},
+          "seconds": {"type": "integer", "minimum": 1, "maximum": 3600},
+          "after": {"type": "integer", "minimum": 0},
+          "wait_seconds": {"type": "integer", "minimum": 0, "maximum": 15},
+          "files": SOURCE_FILES},
+         ("instance", "action"), False),
+    tool("ue_niagara_pie", "Inspect a User.* float on NiagaraActors in one running UE 5.9 PIE world via fixed editor Python. Optional transient position sampling is for small systems only. No PIE transitions.",
+         {"instance": text_rule(80), "task_id": text_rule(80), "package": text_rule(512),
+          "variable": text_rule(128), "sample_positions": {"type": "boolean", "default": False}},
+         ("instance", "task_id", "package", "variable")),
+    tool("ue_ik_check", "UE 5.9 read-only IK Rig reference-pose test. Target XYZ in component-space cm. Checks selected anchors and repeats the baseline. No animation edits.",
+         {"instance": text_rule(80), "task_id": text_rule(80), "package": text_rule(512), "goal": text_rule(128),
+          "target_cm": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+          "anchors": {"type": "array", "items": text_rule(128), "maxItems": 16},
+          "tolerance_cm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000, "default": 0.1}},
+         ("instance", "task_id", "package", "goal", "target_cm")),
+    tool("ue_asset_review", "Read-only import checks on explicit source/package pairs or pending watch events. Does not import, save or acknowledge events.",
+         {"instance": text_rule(80), "task_id": text_rule(80), "files": SOURCE_FILES},
+         ("instance", "task_id")),
+    tool("ue_asset_impact", "Trace registry dependencies, saved external Actors and optional live references. Use depth 1 for direct consumers. Combine 1–8 scene_pages and resume with scene.next_cursor as scene_cursor in the same task.",
+         {"instance": text_rule(80), "task_id": text_rule(80), "package": text_rule(512),
+          "depth": {"type": "integer", "minimum": 1, "maximum": 3},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 64},
+          "scene": {"type": "string", "enum": ["off", "selection", "loaded"]},
+          "actor_limit": {"type": "integer", "minimum": 1, "maximum": 64},
+          "scene_pages": {"type": "integer", "minimum": 1, "maximum": 8},
+          "external_registry": {"type": "boolean", "default": False,
+                                "description": "Opt into fixed editor Python reads for verified external Actor packages."},
+          "scene_cursor": text_rule(96)},
+         ("instance", "task_id", "package")),
+    tool("ue_asset_refresh", "Check a project source against UE import metadata. Only pass apply with a reviewed plan to stage one PNG texture import or replacement. Never saves.",
+         {"instance": text_rule(80), "task_id": text_rule(80), "package": text_rule(512),
+          "source": text_rule(4096), "wait_seconds": {"type": "integer"}, "apply": text_rule(64)},
+         ("instance", "task_id", "package", "source"), False),
     tool("ue_call", "Call a UE tool by discovered name/toolset. All non-discovery tools require this session's task_id. Never blindly retry UNKNOWN writes.",
          {"instance": text_rule(80), "task_id": text_rule(80), "tool": text_rule(300),
           "toolset": text_rule(400), "arguments": {"type": "object"},
@@ -75,6 +120,9 @@ class Session:
     def __init__(self, state_dir=None):
         self.state_dir = state_dir
         self.owner = str(uuid.uuid4())
+        self.tracked = {}
+        self.watches = {}
+        self.delivered = {}
         self.protocol = None
         self.initialized = False
 
@@ -90,6 +138,13 @@ class Session:
             raise InstanceError("Task does not belong to this MCP session; begin a task in this session")
 
     def close(self):
+        self.tracked.clear()
+        self.delivered.clear()
+        for watch in self.watches.values():
+            watch.cancel.set()
+        for watch in self.watches.values():
+            watch.thread.join(timeout=2)
+        self.watches.clear()
         store = self.store()
         try:
             for row in store.db.execute("SELECT task FROM bridge_tasks WHERE owner=?", (self.owner,)):
@@ -98,6 +153,14 @@ class Session:
                 store.db.execute("DELETE FROM bridge_tasks WHERE owner=?", (self.owner,))
         finally:
             store.close()
+
+    @staticmethod
+    def handoff(store, instance, task_id, action):
+        try:
+            return changes.editor_changes(store, instance, task_id, action)
+        except (InstanceError, MCPError, ValueError, OSError, sqlite3.Error) as error:
+            # Optional inspection must not prevent an existing task from finishing.
+            return {"status": "unavailable", "reason": str(error)[:500]}
 
     def invoke(self, name, args):
         definition = next((t for t in TOOLS if t["name"] == name), None)
@@ -142,6 +205,23 @@ class Session:
             if name == "ue_register_instance":
                 return store.register(args["instance"], args["project"], args["url"], args.get("engine"),
                                       args.get("backend", "epic-toolsets"))
+            if name == "ue_asset_watch":
+                instance = args["instance"]
+                if args["action"] == "report":
+                    return asset_watch.report(store, instance, args.get("after", 0), args.get("wait_seconds", 0))
+                watch = self.watches.get(instance)
+                if args["action"] == "start":
+                    if watch and watch.thread.is_alive():
+                        raise InstanceError("This instance already has a source watch")
+                    watch = asset_watch.Watch(store, instance, args.get("files"), args.get("seconds", 900))
+                    watch.start()
+                    self.watches[instance] = watch
+                elif args["action"] == "stop":
+                    if not watch:
+                        raise InstanceError("This session does not own the source watch")
+                    watch.stop()
+                    del self.watches[instance]
+                return asset_watch.report(store, instance)
             if name == "ue_begin_task":
                 profile = store.resolve(args["instance"])
                 task_id = str(uuid.uuid4())
@@ -149,18 +229,72 @@ class Session:
                 try:
                     with store.db:
                         store.db.execute("INSERT INTO bridge_tasks VALUES(?,?)", (task_id, self.owner))
+                    result = {"task_id": task_id, "instance": profile["name"], "lease_seconds": 900}
+                    if args.get("track_changes"):
+                        result["changes"] = self.handoff(store, profile["name"], task_id, "report")
+                        if result["changes"]["status"] not in ("unavailable", "play_active"):
+                            self.tracked[task_id] = profile["name"]
+                        sources = asset_watch.report(store, profile["name"])
+                        if sources["status"] != "inactive":
+                            result["source_changes"] = sources
+                        if sources["events"]:
+                            try:
+                                review = asset_review.asset_review(store, profile["name"], task_id, pending=sources)
+                            except (InstanceError, MCPError, ValueError, OSError, sqlite3.Error) as error:
+                                # Preserve events if the editor cannot be reached or the binding changed.
+                                result["asset_review"] = {"status": "unavailable", "reason": str(error)[:500]}
+                            else:
+                                result["asset_review"] = review
+                                keep = [item["event_id"] for item in review["items"]
+                                        if item["status"] in asset_review.DEFERRED]
+                                self.delivered[task_id] = (profile["name"], profile["project"],
+                                                           sources["events"][-1]["id"], keep)
+                    return result
                 except BaseException:
                     store.end(task_id)
                     raise
-                return {"task_id": task_id, "instance": profile["name"], "lease_seconds": 900}
+            if name == "ue_editor_changes":
+                self.owned(store, args["task_id"])
+                return changes.editor_changes(store, **args)
+            if name == "ue_asset_refresh":
+                from .asset_refresh import asset_refresh
+                self.owned(store, args["task_id"])
+                return asset_refresh(store, **args)
+            if name == "ue_niagara_pie":
+                from .niagara_pie import niagara_pie
+                self.owned(store, args["task_id"])
+                return niagara_pie(store, **args)
+            if name == "ue_ik_check":
+                from .ik_check import ik_check
+                self.owned(store, args["task_id"])
+                return ik_check(store, **args)
+            if name == "ue_asset_review":
+                self.owned(store, args["task_id"])
+                return asset_review.asset_review(store, **args)
+            if name == "ue_asset_impact":
+                from .asset_impact import asset_impact
+                self.owned(store, args["task_id"])
+                return asset_impact(store, **args)
             if name == "ue_call":
                 task_id = args.get("task_id")
                 if task_id or not is_discovery(args["tool"], args.get("toolset")):
                     self.owned(store, task_id)
                 return {"result": runtime.call(store, **args)}
             if name == "ue_finish_task":
-                self.owned(store, args["task_id"])
-                return runtime.finalize(store, args["task_id"], args.get("record"))
+                task_id = args["task_id"]
+                self.owned(store, task_id)
+                tracked = self.tracked.pop(task_id, None)
+                delivered = self.delivered.pop(task_id, None)
+                try:
+                    if tracked:
+                        mark = self.handoff(store, tracked, task_id, "mark")
+                finally:
+                    result = runtime.finalize(store, task_id, args.get("record"))
+                if tracked:
+                    result["changes"] = mark
+                if delivered:
+                    asset_watch.acknowledge(store, *delivered)
+                return result
             raise RPCError(-32602, "Unknown tool")
         finally:
             store.close()
@@ -207,6 +341,8 @@ class Session:
                         result["structuredContent"] = value
                 except (MCPError, InstanceError, ExperienceError, ValueError, OSError, sqlite3.Error) as error:
                     result = {"content": [{"type": "text", "text": str(error)}], "isError": True}
+                    if params.get("name") == "ue_asset_refresh" and params.get("arguments", {}).get("apply"):
+                        result["content"][0]["text"] += ". Inspect asset state before another import."
                     if (isinstance(error, TransportError) and params.get("name") == "ue_call"
                             and not is_discovery(params.get("arguments", {}).get("tool"),
                                                  params.get("arguments", {}).get("toolset"))):

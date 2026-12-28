@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
+UE59_AUDIT = "references/validation/ue59-audit-cl61469031.csv"
 
 # Historical evidence is readable by path, outside the default guidance search.
 ARCHIVAL_PATHS = frozenset({
@@ -11,6 +12,7 @@ ARCHIVAL_PATHS = frozenset({
 })
 
 QUERY_ALIASES = {
+    "能力边界": ("boundaries", "capability audit"),
     "蓝图": ("blueprint",),
     "变量": ("variable", "variables"),
     "编译": ("compile", "compilation"),
@@ -29,6 +31,7 @@ def documents(root=ROOT):
     paths += sorted((root / "references").glob("*.md"))
     paths += sorted((root / "references" / "capabilities").glob("*.md"))
     paths += sorted((root / "references" / "validation").glob("*.md"))
+    paths.append(root / UE59_AUDIT)
     paths += sorted((root / "references" / "templates").glob("*.txt"))
     # Inbox and candidates are deliberately absent: receiving a report is not verification.
     paths += sorted((root / "knowledge" / "published").glob("*.json"))
@@ -64,6 +67,15 @@ def search(query, limit=8, root=ROOT):
         if name in ARCHIVAL_PATHS:
             continue
         content = path.read_text(encoding="utf-8-sig")
+        if name == UE59_AUDIT:
+            # Match one precise tool name, never return a block of unrelated CSV rows.
+            offset = 0
+            for line in content.splitlines(keepends=True):
+                tool = line.partition(",")[0].casefold()
+                if normalized in (tool, tool.rsplit(".", 1)[-1]) and "." in tool:
+                    hits.append({"path": name, "score": 30, "offset": offset, "excerpt": line.strip()})
+                offset += len(line)
+            continue
         name_score = sum(2 for term in terms if term in name.casefold())
         best_score, best_offset = 0, 0
         for offset in range(0, len(content), 600):

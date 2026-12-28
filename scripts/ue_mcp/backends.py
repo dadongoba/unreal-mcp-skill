@@ -1,5 +1,5 @@
 """Backend dispatch is based on live schemas, never on the engine version alone."""
-from .transport import ToolError
+from .transport import ToolError, is_discovery
 
 BACKENDS = ("epic-toolsets", "avatar-unreal", "native-mcp", "auto")
 
@@ -91,6 +91,15 @@ def dispatch(client, configured, tool, arguments=None, toolset=None, before_send
     capabilities = discover(client, configured)
     backend = capabilities["backend"]
     if backend == "epic-toolsets":
+        # Epic's native search tools are top-level MCP calls. Never resolve a
+        # missing plural search method to a same-named project tool.
+        if is_discovery(tool, toolset):
+            if tool in {item["name"] for item in capabilities["tools"]}:
+                if before_send:
+                    before_send()
+                return client.request("tools/call", {"name": tool, "arguments": arguments or {}})
+            if tool in {"describe_toolsets", "describe_tools"}:
+                raise ToolError("Native discovery method absent from the live inventory")
         if before_send:
             before_send()
         return client.call(tool, arguments, toolset)

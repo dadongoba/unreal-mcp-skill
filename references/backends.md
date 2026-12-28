@@ -8,7 +8,7 @@ No third-party plugin or Epic engine source is included in this package.
 
 | Registration backend | Live contract | Evidence / scope |
 |---|---|---|
-| epic-toolsets (legacy default) | MCP call_tool with tool_name, arguments, optional toolset_name | UE 5.8.3 real-editor evidence remains in validation/ue583-dual-editor-20261019.md; new inventory checks have regression coverage |
+| epic-toolsets (default) | Advertised MCP search methods, then call_tool with tool_name, arguments and optional toolset_name | [UE 5.9 native search and scoped schemas](ue59-schemas.md) and [UE 5.8.3 dual-editor validation](validation/ue583-dual-editor-20261019.md) |
 | avatar-unreal | MCP unreal with action health/discover/execute/task | Adapter HTTP regression tests; not yet UE 5.7 compiled or run here |
 | native-mcp (explicit only) | Discovered native MCP tool names and input schemas | Generic direct-HTTP dispatch; not certification of any plugin |
 | auto | Exactly one recognized live Epic or Avatar schema | Unknown/ambiguous endpoints fail without executing a UE tool; no version/name-only guessing |

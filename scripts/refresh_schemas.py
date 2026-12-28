@@ -4,8 +4,8 @@ refresh_schemas.ps1. DEFAULT (offline, UE NOT required): cross-checks the two ba
 sources against each other:
     references/tool_schemas.md    (core toolset signatures)
     references/capabilities/*.md  (per-domain param tables, section 3)
-Reports DRIFT / WARN / INFO. --live additionally pulls describe_toolset from a running
-UE MCP server and diffs live params vs tool_schemas.md.
+Reports DRIFT / WARN / INFO. --live additionally pulls toolset schemas from a running
+UE MCP server and checks tool_schemas.md or the scoped ue59-schemas.md table.
 
 Usage:
     python3 refresh_schemas.py            # offline cross-check
@@ -51,6 +51,9 @@ def parse_param_cell(cell):
     if idx >= 0:
         c = c[:idx]
     c = re.sub(r"\([^)]*\)", " ", c)
+    # Commas inside nested option objects separate fields of a single parameter.
+    while re.search(r"\{[^{}]*\}", c):
+        c = re.sub(r"\{[^{}]*\}", "", c)
     names = []
     for seg in c.split(","):
         s = seg.strip()
@@ -149,19 +152,30 @@ def offline_check(sd):
 
 
 def live_check(schemas, url, selected=None, identity_check=None):
-    from snapshot_toolsets import Client, describe_tools, list_toolsets
+    from snapshot_toolsets import Client, describe_tools, description_method, list_toolsets
 
     failures = 0
     live_map = {}
     with Client(url, timeout=180) as client:
         available, _ = list_toolsets(client)
-        toolsets = selected or [name for name in TOOLSETS if name in available] or available
+        method = description_method(client)
+        candidates = TOOLSETS
+        if method == "describe_toolsets":
+            native = parse_tool_schemas(os.path.join(skill_dir(), "references", "ue59-schemas.md"))
+            if not native:
+                raise ValueError("Missing native UE 5.9 schema reference")
+            schemas = native
+            candidates = sorted({key.rsplit(".", 1)[0] for key in native})
+        toolsets = selected or [name for name in candidates if name in available]
+        if not toolsets and method == "describe_toolsets":
+            raise ValueError("No documented native toolsets in the live inventory")
+        toolsets = toolsets or available
         print(f"=== LIVE PULL: {len(toolsets)} toolsets ===")
         for name in dict.fromkeys(toolsets):
             try:
                 if name not in available:
                     raise ValueError("Toolset absent from live inventory")
-                tools = describe_tools(client, name)
+                tools = describe_tools(client, name, method)
                 live_map.update(tools)
                 print(f"{name}: {len(tools)} tools parsed")
             except (MCPError, ValueError) as error:
@@ -173,7 +187,7 @@ def live_check(schemas, url, selected=None, identity_check=None):
     by_short_name = {}
     for name in live_map:
         by_short_name.setdefault(name.rsplit(".", 1)[-1], []).append(name)
-    print("=== LIVE vs tool_schemas.md diff ===")
+    print("=== LIVE vs documented parameter names ===")
     checked = drift = warnings = 0
     for documented, params in sorted(schemas.items()):
         names = [documented] if documented in live_map else by_short_name.get(documented, [])
@@ -182,6 +196,9 @@ def live_check(schemas, url, selected=None, identity_check=None):
             print(f"LIVE-FAILED {documented}: ambiguous documentation key ({', '.join(names)})")
             continue
         if not names:
+            if "." in documented and documented.rsplit(".", 1)[0] in toolsets:
+                failures += 1
+                print(f"LIVE-FAILED {documented}: missing from selected toolset")
             continue
         name = names[0]
         checked += 1

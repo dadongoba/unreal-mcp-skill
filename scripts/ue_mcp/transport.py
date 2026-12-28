@@ -2,6 +2,7 @@
 
 Requests are never automatically replayed: a failed write may have executed.
 """
+from http.client import HTTPException
 import json
 import urllib.error
 import urllib.request
@@ -9,7 +10,7 @@ import urllib.request
 from . import VERSION
 
 DEFAULT_URL = "http://127.0.0.1:8000/mcp"
-READ_TOOLS = frozenset({"list_toolsets", "describe_toolset"})
+READ_TOOLS = frozenset({"list_toolsets", "describe_toolset", "describe_toolsets", "describe_tools"})
 MAX_RESPONSE = 16 * 1024 * 1024
 
 
@@ -24,6 +25,10 @@ class MCPError(RuntimeError):
 
 class TransportError(MCPError):
     pass
+
+
+class ResponseTooLarge(TransportError):
+    """A bounded read exceeded the existing transport limit."""
 
 
 class ToolError(MCPError):
@@ -90,11 +95,11 @@ class Client:
                 else:
                     data = response.read(MAX_RESPONSE + 1)
                     if len(data) > MAX_RESPONSE:
-                        raise TransportError("MCP response exceeds the size limit")
+                        raise ResponseTooLarge("MCP response exceeds the size limit")
                     message = json.loads(data.decode("utf-8-sig"))
         except MCPError:
             raise
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, HTTPException) as error:
             raise TransportError("MCP transport failed ({}); request was not replayed".format(
                 type(error).__name__)) from error
         if not isinstance(message, dict) or message.get("id") != payload["id"]:
@@ -111,7 +116,7 @@ class Client:
         for raw in response:
             total += len(raw)
             if total > MAX_RESPONSE:
-                raise TransportError("SSE response exceeds the size limit")
+                raise ResponseTooLarge("SSE response exceeds the size limit")
             line = raw.decode("utf-8").rstrip("\r\n")
             if line.startswith("data:"):
                 parts.append(line[5:].lstrip(" "))
@@ -158,7 +163,9 @@ class Client:
         try:
             with self.opener.open(req, timeout=2):
                 pass
-        except (OSError, MCPError):
+        except (OSError, MCPError, HTTPException):
+            # During editor shutdown the session DELETE can receive "Unknown 0".
+            # Best-effort cleanup must preserve the original tool result.
             pass
         self.sid = None
 

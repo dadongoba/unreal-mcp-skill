@@ -75,10 +75,13 @@ host task-completion event or expose the whole conversation to this service.
    Choose backend at registration and inspect ue_capabilities before first use;
    see [backends](backends.md) for live schema and actual validation limits.
 3. ue_begin_task(instance) verifies process identity and returns a fresh task_id.
+   For shared UE 5.9 editing, [track_changes](editor-changes.md) adds a
+   comparison at begin and a new local checkpoint at explicit finish.
 4. ue_call(instance, task_id, tool, toolset, arguments) discovers/executes UE tools
-   using the same guarded runtime as mcp_call.py. `list_toolsets` and
-   `describe_toolset` are the only task-free discovery calls. All other calls
-   conservatively require ownership, including UE readback tools.
+   using the same guarded runtime as mcp_call.py. Unscoped Epic discovery can
+   use `list_toolsets`, legacy `describe_toolset` and advertised native
+   `describe_toolsets` or `describe_tools` without a task. Scoped calls and
+   `ue_editor_changes` require ownership.
 5. Verify compilation, readback or PIE behavior as appropriate.
 6. ue_finish_task(task_id, record?) releases locks. Omit record when there is no
    useful lesson. Optional records follow schemas/experience.v1.json; use
